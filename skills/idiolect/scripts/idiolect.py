@@ -15,10 +15,12 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
+import time
 import zipfile
 from collections import Counter
 
-VERSION = "0.3.0"
+VERSION = "0.4.0"
 
 FUNCTION_WORDS = """
 a about above after again against all almost also although always am among an and
@@ -51,10 +53,15 @@ STYLE = {
     "mattr": ("vocabulary variety (distinct words per 50)", "%", "Vocabulary"),
     "word_len_mean": ("average word length", "letters", "Vocabulary"),
     "long_word_share": ("share of long words (8+ letters)", "%", "Vocabulary"),
+    "very_long_share": ("share of very long words (10+ letters)", "%", "Vocabulary"),
+    "adverb_ly": ("adverbs ending in -ly", "per 1,000 words", "Vocabulary"),
+    "repeat_share": ("content words repeated from the two sentences before", "%", "Vocabulary"),
     "sent_len_mean": ("average sentence length", "words", "Sentence structure"),
     "sent_len_sd": ("variation in sentence length", "words", "Sentence structure"),
     "sent_short_share": ("share of short sentences (8 words or fewer)", "%", "Sentence structure"),
     "sent_long_share": ("share of long sentences (25 words or more)", "%", "Sentence structure"),
+    "sent_brief_share": ("share of sentences of 12 words or fewer", "%", "Sentence structure"),
+    "opener_comma_share": ("sentences opening with a word or short phrase set off by a comma", "%", "Sentence structure"),
     "opener_conj_share": ("sentences opening with And/But/So/Or/Yet/Because", "%", "Sentence structure"),
     "comma": ("commas", "per 1,000 words", "Punctuation"),
     "semicolon": ("semicolons", "per 1,000 words", "Punctuation"),
@@ -77,6 +84,7 @@ S_CONTRACTIONS = {"it's", "that's", "there's", "what's", "he's", "she's", "let's
 WORD_RE = re.compile(r"[^\W\d_]+(?:'[^\W\d_]+)?")  # letters in any script, so "Māori" and "naïveté" stay whole
 ABBR_RE = re.compile(r"\b(Mr|Mrs|Ms|Dr|Prof|Sr|Jr|St|vs|etc|e\.g|i\.e|U\.S|No|Fig|Inc|Ltd|Co)\.")
 SENT_RE = re.compile(r"(?<=[.!?][\"')\]])\s+(?=[\"'(\[]?[A-Z0-9])|(?<=[.!?])\s+(?=[\"'(\[]?[A-Z0-9])")
+OPEN_COMMA_RE = re.compile(r"^\W*(?:[\w'\u2019-]+\s+){0,3}[\w'\u2019-]+,")
 TEXT_EXT = {".txt", ".text", ".md", ".markdown", ".html", ".htm", ".pdf", ".docx"}
 
 
@@ -216,6 +224,17 @@ def features(sents):
     f["syllables"] = sum(syl) / n
     f["flesch_kincaid"] = 0.39 * m + 11.8 * f["syllables"] - 15.59
     f["gunning_fog"] = 0.4 * (m + 100.0 * sum(x >= 3 for x in syl) / n)
+    f["very_long_share"] = 100.0 * sum(x >= 10 for x in wl) / len(wl)
+    f["adverb_ly"] = k * sum(1 for w in words if len(w) > 4 and w.endswith("ly"))
+    f["sent_brief_share"] = 100.0 * sum(x <= 12 for x in lens) / len(lens)
+    f["opener_comma_share"] = 100.0 * sum(bool(OPEN_COMMA_RE.match(t)) for t, _ in sents) / max(1, len(sents))
+    rep_n = rep_d = 0
+    for i, (_, ws) in enumerate(sents):
+        prev = {w for _, pw in sents[max(0, i - 2):i] for w in pw if content(w)}
+        cw = [w for w in ws if content(w)]
+        rep_n += sum(w in prev for w in cw)
+        rep_d += len(cw)
+    f["repeat_share"] = 100.0 * rep_n / max(1, rep_d)
     f["opener_conj_share"] = 100.0 * sum(ws[0] in OPENER_CONJ for _, ws in sents) / max(1, len(sents))
     return f
 
@@ -410,8 +429,12 @@ def repeats_note(corpus):
     return "\n".join(L)
 
 
-def copied_runs(draft_words, corpus_words, n):
-    grams = {tuple(corpus_words[i:i + n]) for i in range(len(corpus_words) - n + 1)}
+def copied_runs(draft_words, docs_words, n):
+    """Runs of n or more words found in the samples. A run the writer repeats across samples is a habit, not a copy."""
+    seen = Counter()
+    for w in docs_words:
+        seen.update({tuple(w[i:i + n]) for i in range(len(w) - n + 1)})
+    grams = {g for g, k in seen.items() if k == 1}
     runs, i = [], 0
     while i <= len(draft_words) - n:
         if tuple(draft_words[i:i + n]) in grams:
@@ -443,7 +466,7 @@ def score(corpus, text, threshold=75.0, max_copy=6, full_corpus=None):
                      "status": "in range" if rank(b.own[g], dist[g]) <= threshold else "high"} for g in GROUPS}
     bg = [g for _, ws in sents for g in zip(ws, ws[1:])]
     overlap = 100.0 * sum(b.bigrams[g] >= 3 for g in bg) / max(1, len(bg))
-    metrics, ok = {}, True
+    metrics, ok = {}, all(x["status"] == "in range" for x in breakdown.values())
     for k, v in vals.items():
         r = rank(b.own[k], v)
         status = "in range" if r <= threshold else ("edge" if r <= 98 else "out of range")
@@ -482,7 +505,7 @@ def score(corpus, text, threshold=75.0, max_copy=6, full_corpus=None):
     unknown = [w for w in dict.fromkeys(cw) if w not in b.vocab]
     unf = 100.0 * sum(w not in b.vocab for w in cw) / max(1, len(cw))
     whole = full_corpus or corpus
-    runs = copied_runs(words, [w for d in whole["docs"] for w in tokens(d["text"])], max_copy)
+    runs = copied_runs(words, [tokens(d["text"]) for d in whole["docs"]], max_copy)
     leaning = lean(whole, Baseline(whole, len(words)) if full_corpus else b, words)
     notes = []
     if len(words) < 150:
@@ -503,7 +526,7 @@ def score(corpus, text, threshold=75.0, max_copy=6, full_corpus=None):
         "breakdown": breakdown,
         "phrase_overlap": {"rate": round(overlap, 1), "writer_typical": round(pct(b.own["phrases"], 50), 1),
                            "writer_low": round(pct(b.own["phrases"], 10), 1)},
-        "fixes": fixes[:25],
+        "fixes": fixes[:12],
         "unfamiliar_words": {"rate": round(unf, 1),
                              "writer_typical": round(pct(b.own["unfamiliar"], 50), 1),
                              "writer_limit": round(pct(b.own["unfamiliar"], 90), 1),
@@ -522,7 +545,7 @@ def render_score(r):
     for m in r["metrics"].values():
         L.append("  %-36s %.3f   writer median %.3f, limit %.3f   -> %s" % (
             m["label"], m["value"], m["writer_median"], m["writer_limit"], m["status"].upper()))
-    L.append("  Breakdown of the second measure (for guidance, not part of the verdict):")
+    L.append("  The second measure by category. Each must be in range as well:")
     for g, m in r["breakdown"].items():
         L.append("    %-34s %.3f   writer median %.3f, limit %.3f   -> %s" % (
             g, m["value"], m["writer_median"], m["writer_limit"], m["status"]))
@@ -631,20 +654,20 @@ def render_profile(p):
          "Built %s from %d documents, %d words." % (p["built"], p["documents"], p["words"]), "",
          "## Measurements on 300-word pieces (typical, with the usual range)"]
     for s in p["style"].values():
-        L.append("- [%s] %s: %s %s (range %s to %s)" % (s["group"], s["label"], s["typical"], s["unit"], s["range"][0], s["range"][1]))
+        L.append("- %s: %s %s (%s to %s)" % (s["label"], s["typical"], s["unit"], s["range"][0], s["range"][1]))
     L += ["", "## Sentence length mix (percent of sentences by word count)",
           ", ".join("%s: %s%%" % kv for kv in p["sentence_length_mix"].items()),
           "", "## How sentences open",
           ", ".join("%s (%s%%)" % (o["opener"], o["share_pct"]) for o in p["sentence_openers"]),
           ", ".join("%s (%s%%)" % (o["opener"], o["share_pct"]) for o in p["two_word_openers"]),
           "", "## Glue words, uses per 1,000 words",
-          ", ".join("%s %s" % kv for kv in p["function_words_per_1000"].items()),
+          ", ".join("%s %s" % kv for kv in list(p["function_words_per_1000"].items())[:30]),
           "", "## Glue words this writer never uses",
           ", ".join(p["function_words_never_used"]) or "(none)",
           "", "## Signature phrases (reuse naturally, never force)",
           ", ".join('"%s" (%sx)' % (x["phrase"], x["count"]) for x in p["signature_phrases"]) or "(not enough text yet)",
           "", "## Common vocabulary (topic words included)",
-          ", ".join(p["favorite_words"])]
+          ", ".join(p["favorite_words"][:25])]
     return "\n".join(L)
 
 
@@ -773,6 +796,158 @@ def cmd_exemplars(args, home):
         print("--- from %s ---\n%s\n" % (name, " ".join(s for s, _ in c)))
 
 
+# ------------------------------------------------------------ reading record
+
+READ_MIN = 4000      # words of the writer's own text to read before a draft is scored
+READ_TTL = 12 * 3600
+
+
+def state_path(home):
+    key = hashlib.sha1(os.path.abspath(home).encode("utf-8")).hexdigest()[:12]
+    return os.path.join(tempfile.gettempdir(), "idiolect-read-%s.json" % key)
+
+
+def read_state(home):
+    try:
+        with open(state_path(home), encoding="utf-8") as f:
+            st = json.load(f)
+        if time.time() - st.get("t", 0) < READ_TTL:
+            return st
+    except (OSError, ValueError):
+        pass
+    return {"t": time.time(), "pages": {}}
+
+
+def words_read(st):
+    return sum(st["pages"].values())
+
+
+def required_reading(whole):
+    return min(READ_MIN, sum(d["words"] for d in whole["docs"]))
+
+
+def pages(corpus, size):
+    """The selection cut into pages at sentence ends, one sample after another in turn, so early pages span the samples."""
+    per = [[(d["name"], c) for c in chunk(sentences(d["text"]), size)] for d in corpus["docs"]]
+    return [q[i] for i in range(max(map(len, per))) for q in per if i < len(q)]
+
+
+def cmd_read(args, home):
+    whole = load_corpus(home)
+    corpus = load_corpus(home, args.only)
+    size = max(150, min(args.words, 1500))
+    pp = pages(corpus, size)
+    st = read_state(home)
+    tag = "%s|%d|" % (args.only or "", size)
+    if args.page:
+        n = args.page
+    else:
+        n = next((i for i in range(1, len(pp) + 1) if tag + str(i) not in st["pages"]), len(pp))
+    if not 1 <= n <= len(pp):
+        die("there are %d pages in this selection." % len(pp))
+    name, c = pp[n - 1]
+    body = " ".join(s for s, _ in c)
+    count = sum(len(ws) for _, ws in c)
+    st["pages"][tag + str(n)] = count
+    st["t"] = time.time()
+    saved = True
+    try:
+        with open(state_path(home), "w", encoding="utf-8") as f:
+            json.dump(st, f)
+    except OSError:
+        saved = False
+    need, have = required_reading(whole), words_read(st)
+    print("PAGE %d of %d, from %s. The writer's own text. Read every sentence for how it is built. Do not copy sentences.\n" % (n, len(pp), name))
+    print(body)
+    print("\nEND OF PAGE %d. If this line is missing from what you see, the output was cut off: run it again with --words %d."
+          % (n, max(150, size // 2)))
+    if saved and have < need:
+        print("Read so far: %d of the %d words needed before a draft can be scored. Next: read%s --page %d" % (
+            have, need, " --only " + args.only if args.only else "", n + 1 if n < len(pp) else 1))
+    elif saved:
+        print("Read so far: %d words. Enough to draft. Further pages are still worth reading." % have)
+
+
+def skeleton(text):
+    """A sentence with its content words blanked: the frame of glue words and punctuation it is built on."""
+    out = ["^"]
+    for w in SKEL_RE.findall(text.lower()):
+        if w in FW_SET or "'" in w or not w[0].isalpha():
+            out.append(w)
+        elif w.endswith("ing"):
+            out.append("-ing")
+        elif w.endswith("ed"):
+            out.append("-ed")
+        elif w.endswith("ly"):
+            out.append("-ly")
+        elif out[-1] != "_":
+            out.append("_")
+    return out + ["$"]
+
+
+SKEL_RE = re.compile(r"[^\W\d_]+(?:'[^\W\d_]+)?|[,;:()?!\u2014\"]")
+
+
+def frame(sents):
+    c = Counter()
+    for t, _ in sents:
+        k = skeleton(t)
+        c.update(zip(k, k[1:], k[2:]))
+    return c
+
+
+def cosine(a, b):
+    dot = sum(v * b[g] for g, v in a.items())
+    na, nb = sum(v * v for v in a.values()), sum(v * v for v in b.values())
+    return dot / math.sqrt(na * nb) if na and nb else 0.0
+
+
+def paragraphs(text):
+    return [p for p in (sentences(x) for x in re.split(r"\n\s*\n", text)) if p]
+
+
+def passages(corpus, size):
+    """Windows of whole sentences of about `size` words, tagged by where they sit in their sample."""
+    out = []
+    for d in corpus["docs"]:
+        cs = chunk(sentences(d["text"]), size)
+        for i, c in enumerate(cs):
+            where = "opening" if i == 0 else ("closing" if i == len(cs) - 1 else "middle")
+            out.append((d["name"], where, c, frame(c)))
+    return out
+
+
+def nearest(par, pool, where, k, taken=()):
+    f = frame(par)
+    topic = {w for _, ws in par for w in ws if content(w)}
+
+    def fit(x):
+        shared = len(topic & {w for _, ws in x[2] for w in ws}) / max(1, len(topic))
+        return cosine(f, x[3]) + shared + (0.05 if x[1] == where else 0.0)
+    ranked = sorted(pool, key=lambda x: -fit(x))
+    return [x for x in ranked if id(x) not in taken][:k]
+
+
+def cmd_compare(args, home):
+    corpus = load_corpus(home, args.only)
+    pars = paragraphs(read_draft(args.draft))
+    n = args.para or 1
+    if not 1 <= n <= len(pars):
+        die("the draft has %d paragraphs." % len(pars))
+    par = pars[n - 1]
+    size = max(60, min(170, sum(len(ws) for _, ws in par)))
+    where = "opening" if n == 1 else ("closing" if n == len(pars) and len(pars) > 1 else "middle")
+    print("PARAGRAPH %d of %d of the draft:\n%s\n" % (n, len(pars), " ".join(t for t, _ in par)))
+    print("REAL PASSAGES by the writer built most like it (%s of a piece where possible). Go through the draft paragraph "
+          "sentence by sentence. For each sentence, find a sentence here or in the pages you read that is built the same way. "
+          "Where there is none, the writer would not have built it that way: write it again the way these are built. "
+          "Take the construction, never the words.\n" % where)
+    for name, w, c, _ in nearest(par, passages(corpus, size), where, args.k):
+        print("--- %s (%s) ---\n%s\n" % (name, w, " ".join(t for t, _ in c)))
+    if n < len(pars):
+        print("Next: compare %s --para %d" % (args.draft, n + 1))
+
+
 def read_draft(path):
     if path == "-":
         return clean(sys.stdin.read())
@@ -799,10 +974,24 @@ def select(home, only):
 
 def cmd_score(args, home):
     corpus, whole, note = select(home, args.only)
+    if not args.check and os.access(tempfile.gettempdir(), os.W_OK):
+        need, have = required_reading(whole), words_read(read_state(home))
+        if have < need:
+            print("NOT SCORED. A draft is scored only after the writer's own text has been read in this session: %d of %d "
+                  "words read so far.\nA draft written from the style card alone does not sound like the writer, whatever it "
+                  "scores. Run `read` (add --only for samples of the same kind) page by page until it says enough has been "
+                  "read, then write the piece again from the start, and score that.\n(To measure a text the user wrote or "
+                  "supplied, and not a draft of yours, use --check.)" % (have, need))
+            sys.exit(2)
     r = score(corpus, read_draft(args.draft), args.threshold, args.max_copy, full_corpus=whole)
     if note:
         r["notes"].insert(0, note)
     print(json.dumps(r, indent=1) if args.json else render_score(r))
+    if not args.json and not args.check:
+        pars = paragraphs(read_draft(args.draft))
+        if pars:
+            print("\nNEXT, whatever the verdict: the numbers do not hear voice. Run `compare %s --para 1` and work through "
+                  "every paragraph (%d) against the writer's real passages before delivering." % (args.draft, len(pars)))
 
 
 def pca2(rows):
@@ -943,9 +1132,20 @@ def main():
         s.add_argument("--max-copy", type=int, default=6, help="longest word run that may match the samples verbatim")
         if name == "score":
             s.add_argument("--json", action="store_true")
+            s.add_argument("--check", action="store_true",
+                           help="the text is one the user wrote or supplied, not a draft written with this skill")
         else:
             s.add_argument("--out", default="idiolect-report.html")
             s.add_argument("--also", action="append", metavar="LABEL=PATH", help="plot another text for comparison")
+    s = sub.add_parser("read", help="print the writer's own text one page at a time (required before drafting)")
+    s.add_argument("--only", metavar="NAMES", help=ONLY_HELP)
+    s.add_argument("--page", type=int, help="page number; default is the next unread page")
+    s.add_argument("--words", type=int, default=500, help="words per page (default 500)")
+    s = sub.add_parser("compare", help="set one paragraph of a draft beside real passages built like it")
+    s.add_argument("draft")
+    s.add_argument("--para", type=int, help="paragraph number (default 1)")
+    s.add_argument("--only", metavar="NAMES", help=ONLY_HELP)
+    s.add_argument("-k", type=int, default=3)
     s = sub.add_parser("pack", help="bundle engine + this corpus into a personal skill")
     s.add_argument("--name", required=True)
     s.add_argument("--writer", help="the writer's name, added to the skill description")
@@ -953,7 +1153,7 @@ def main():
     args = ap.parse_args()
     home = resolve_home(args)
     {"add": cmd_add, "build": cmd_build, "status": cmd_status, "profile": cmd_profile,
-     "exemplars": cmd_exemplars, "score": cmd_score, "report": cmd_report, "pack": cmd_pack}[args.cmd](args, home)
+     "exemplars": cmd_exemplars, "read": cmd_read, "compare": cmd_compare, "score": cmd_score, "report": cmd_report, "pack": cmd_pack}[args.cmd](args, home)
 
 
 if __name__ == "__main__":

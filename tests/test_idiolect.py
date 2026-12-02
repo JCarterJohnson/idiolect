@@ -71,6 +71,17 @@ class Tests(unittest.TestCase):
         c["docs"] = self.corpus["docs"] + [dict(self.corpus["docs"][0], name="again.txt")]
         self.assertTrue(I.repeats(c))
 
+    def test_reading_pages_cover_the_samples(self):
+        pp = I.pages(self.corpus, 200)
+        self.assertEqual(sum(len(ws) for _, c in pp for _, ws in c),
+                         sum(len(I.tokens(d["text"])) for d in self.corpus["docs"]))
+        self.assertNotEqual(pp[0][0], pp[1][0])
+
+    def test_compare_finds_real_passages(self):
+        par = I.sentences(writer(7, 6, A))
+        got = I.nearest(par, I.passages(self.corpus, 80), "opening", 3)
+        self.assertEqual(len(got), 3)
+
     def test_profile_builds(self):
         p = I.build_profile(self.corpus)
         self.assertIn("sent_len_mean", p["style"])

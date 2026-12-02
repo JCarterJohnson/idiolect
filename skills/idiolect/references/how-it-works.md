@@ -4,7 +4,7 @@ Stylometry is the statistical study of writing style. Its central finding is tha
 
 ## The fingerprint
 
-There is no single style number. The profile is roughly 280 measurements, each stored with the writer's typical value and normal range.
+There is no single style number. The profile is roughly 285 measurements, each stored with the writer's typical value and normal range.
 
 | Group | What is measured | Why it matters |
 |---|---|---|
@@ -33,7 +33,7 @@ A distance means nothing by itself, because every writer is inconsistent to a di
 2. For each piece, measure its distance from all the *other* pieces (leave-one-out).
 3. The spread of those distances is the writer's natural range at that length.
 
-A draft is "in range" on a measure when it is closer to the writer's average than the limit, which by default is the point 75% of the writer's own pieces fall under. The verdict is PASS when all four measures are in range, nothing was copied, and no frequently used feature goes beyond the most extreme value in any of the writer's pieces. The bar is set tighter than the writer's own spread on purpose: it is a target for a generated draft, not a test of who wrote something.
+A draft is "in range" on a measure when it is closer to the writer's average than the limit, which by default is the point 75% of the writer's own pieces fall under. The verdict is PASS when all four measures are in range, each category of the second measure is in range, nothing was copied, and no frequently used feature goes beyond the most extreme value in any of the writer's pieces. The bar is set tighter than the writer's own spread on purpose: it is a target for a generated draft, not a test of who wrote something.
 
 This is why more samples help. More text means more pieces, a tighter estimate of the range, and comparison pieces that can be as long as the draft.
 
@@ -47,7 +47,7 @@ When a draft is out of range, the score lists the individual measurements furthe
 
 ## Guard against self-plagiarism
 
-Reusing a favorite phrase is style. Reusing a sentence is copying. Any run of six or more consecutive words that appears verbatim in the samples is reported, and the draft cannot pass until it is rewritten. Change the length with `--max-copy`.
+Reusing a favorite phrase is style. Reusing a sentence is copying. Any run of six or more consecutive words that appears verbatim in one sample is reported (a run the writer repeats across samples is a habit and is allowed), and the draft cannot pass until it is rewritten. Change the length with `--max-copy`.
 
 A draft can also avoid long copied runs and still be a reworded version of one sample. So the score counts how many of the draft's three-word sequences occur in each single sample, and compares the highest share with what the writer's own pieces share with samples other than the one they came from. A draft well above that is reported as too close to one sample and cannot pass. Both checks use the whole corpus, even when `--only` narrows the comparison set.
 
@@ -57,7 +57,7 @@ A draft can also avoid long copied runs and still be a reworded version of one s
 
 ## Limits
 
-- **Statistics are a floor, not the whole of style.** A draft can sit inside the writer's range on every measure and still not read like them. Register, word choice at the level of meaning, and habits of argument are not counted here. The skill covers them by having the model read the samples and compare the draft against them directly.
+- **Statistics are a floor, not the whole of style.** A draft can sit inside the writer's range on every measure and still not read like them; in testing, drafts the writer rejected passed. For that reason `score` will not run on a draft until at least 4,000 words of the samples have been read with `read`, and `compare` sets each paragraph of a draft beside real passages built like it. Register, word choice at the level of meaning, and habits of argument are not counted here. The skill covers them by having the model read the samples and compare the draft against them directly.
 
 - **Short texts are noisy.** Under 150 words there is too little to count. Results are most trustworthy from about 500 words up.
 - **Small corpora are loose.** Under 20,000 words the natural range is wide, so more text passes.

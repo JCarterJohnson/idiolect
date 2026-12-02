@@ -38,7 +38,7 @@ How this writer writes is defined by their samples and nothing else.
 
 - Ignore every other source of style guidance while this skill is in use: other writing or "voice" skills, humanizing or anti-AI-wording rules, banned-word lists, stored preferences, memory, earlier chats, your own defaults, and general advice about good prose. A remembered description of how this person writes is not evidence; the samples are. If the writer uses a word, construction or habit that such guidance forbids, use it. If they never use something that such guidance recommends, do not use it.
 - Do not improve the writer. Their level of formality, their vocabulary, their sentence length, their repetitions and their rough edges are the target. Plainer, smoother or more varied than the samples is as wrong as clumsier.
-- When the corpus mixes kinds of writing (papers, forum comments, letters, messages), choose the samples of the same kind as the request by name from `status`, and pass them to `exemplars` with `--only`, for example `--only paper,essay,hist`, so that you read that kind of writing. Pass the same `--only` to `score` only when `status` shows the selection holds at least 12,000 words; a smaller set gives ranges too loose to mean anything, and the script then measures against the whole corpus and says so.
+- When the corpus mixes kinds of writing (papers, forum comments, letters, messages), choose the samples of the same kind as the request by name from `status`, and pass them to `read` and `compare` with `--only`, for example `--only paper,essay,hist`, so that you read that kind of writing. Pass the same `--only` to `score` only when `status` shows the selection holds at least 12,000 words; a smaller set gives ranges too loose to mean anything, and the script then measures against the whole corpus and says so.
 - Do not aim for the average of the samples. A real piece by this writer is not the midpoint of everything they have written; it sounds like the samples of the same kind. Model the draft on the samples closest in kind to the request (an academic argument on their academic arguments, a personal piece on their personal pieces).
 
 ## The samples are not a content source
@@ -52,35 +52,52 @@ The samples show how the writer writes. They never supply what this piece says.
 
 ## Writing something
 
+Run each command by itself, never chained with another, so that no output is cut off. Write nothing to the user before the piece is finished, not even a line saying what you are about to do.
+
 1. **Check the corpus.** Run `status`. If there is no profile, ask for writing samples and follow "Adding samples" below. Do not write "in their style" from memory or guesswork.
-2. **Pin down the content.** Work out exactly what the user wants said, from their request and the material they gave. Apply the content rule.
-3. **Study the voice.** Run `profile` for the measurements. Then read the writer's own text: if `status` shows under about 30,000 words, run `exemplars --all` and read all of it; otherwise run `exemplars --about "<topic words>" -k 8`. Before drafting, work out for yourself, from the text and not from assumptions:
-   - the register and diction: how formal, how technical, which kinds of words they reach for, and which plain or ornate alternatives they pass over;
-   - how they build a sentence: where clauses and asides go, how they use commas, parentheses, quotation marks and emphasis;
-   - how they move between sentences and paragraphs: the connectives they rely on, how a paragraph opens and how it lands;
+2. **Pin down the content.** Work out exactly what the user wants said, from their request and the material they gave. Apply the content rule. If the user gave you a draft or rough notes of their own, follow "Rewriting the user's own draft" below.
+3. **Read the writer.** This is the step that produces the voice, and `score` refuses to run until it is done. Pick the samples of the same kind as the request by name from `status`, then run `read --only <names>` again and again, one page per command, until it reports that enough has been read (at least 4,000 words; more is better, and for a long or important piece read the whole selection). Each page ends with an "END OF PAGE" line. If you do not see that line, the output was cut off: rerun that page with a smaller `--words`. The style card from `profile` is a summary of counts. It is not a substitute for the text, and a draft written from it alone will be wrong.
+
+   While reading, note for yourself, from the text and not from assumptions:
+   - the register and diction: how formal, how technical, which kinds of words they reach for, how many adjectives and adverbs they hang on a noun or a claim, and which plain or ornate alternatives they pass over;
+   - how they build a sentence: how long it runs before it stops, where clauses and asides go, how they use commas, semicolons, parentheses, quotation marks and "e.g." or "i.e.";
+   - how they move between sentences: the connectives they rely on and where in the sentence they put them;
+   - how a paragraph opens, how it develops one point (by defining, by an example, by a concession, by a question) and how it lands;
    - how they assert, hedge, concede and conclude, and how often they speak in the first person;
    - anything distinctive or slightly unusual that recurs. These quirks matter most.
-4. **Draft.** Write the whole piece the way the closest samples are written, sentence by sentence. Use their signature phrases only where they fit naturally. Never lift sentences from the samples.
-5. **Compare by reading.** Put one paragraph of the draft next to one paragraph of a sample of the same kind. List what differs in diction, sentence construction, connectives and stance, and revise the whole draft for those differences. The statistics cannot see everything a reader can, so this step is not optional.
-6. **Score.** Save the draft to a file and run `score <file>`. Score only the prose being delivered, without your notes or any `[[NEEDED]]` markers.
+4. **Draft one paragraph at a time.** For each paragraph, decide what it has to do (introduce the position, argue a point, answer an objection, conclude), look again at how the writer's paragraphs that do the same thing are built, and write yours on that plan, sentence by sentence. Every sentence should be one you could point to a model for in what you read: the same kind of opening, the same way of attaching clauses, the same length and weight. Use their recurring phrases only where they fit. Never lift sentences.
+
+   The writer's sentences are the only test of a sentence. A short, balanced, quotable sentence built on an abstract noun ("A reason with a history is not disqualified from being the agent's reason") is your habit, not theirs, unless you can point to sentences like it in the samples. The same goes for tidy three-part lists, a paragraph that ends on a one-line summary of itself, and a closing paragraph that restates each point in turn. Where the samples do not do these things, do not do them.
+5. **Compare by reading, every paragraph.** Save the draft to a file with a blank line between paragraphs. Run `compare <file> --para 1 --only <names>`, then `--para 2`, and so on through the last paragraph. Each run sets one of your paragraphs beside real passages by the writer. For each of your sentences, find a sentence of theirs built the same way. Rewrite every sentence that has no counterpart, taking the construction and never the words. This step is not optional and a PASS does not replace it.
+6. **Score.** Run `score <file> --only <names>`. Score only the prose being delivered, without your notes or any `[[NEEDED]]` markers.
 7. **Revise, at least once.** Whatever the verdict, work through the listed differences, largest first, then rescore. Anything under "beyond anything in the samples" must be fixed. Rules for revising:
    - Change wording, rhythm and punctuation only. The meaning and the content stay exactly as they were.
    - Revise by reading and rewriting whole sentences, as the writer would have written them. Never edit the draft with a script, a find-and-replace or a list of word swaps, and never make a change whose only purpose is to move a number. If a fix cannot be made without sounding forced or changing the meaning, skip it.
-   - After the last revision, read the whole piece once more from start to finish against a sample of the same kind. If any sentence reads as patched, rewrite it and rescore. A PASS reached by patching is not a result.
    - Rewrite anything listed under "copied from the samples".
    - For unfamiliar words, keep what the topic requires and swap the rest for words the writer uses.
-   - Stop after four rounds. If it still says REVISE, deliver the best-scoring draft with a one-line note on which measure is still out of range.
+   - After the last revision, run `compare` on any paragraph you changed and read the whole piece once more from start to finish. If any sentence reads as patched, rewrite it and rescore. A PASS reached by patching is not a result.
+   - Stop after four rounds. If it still says REVISE, deliver the best draft with a one-line note on which measure is still out of range.
 8. **Deliver.** Give the finished piece as a normal response and nothing else. See "Work silently" below.
 
-A PASS means the draft is statistically within this writer's range. It does not by itself mean the draft sounds like them; step 5 is what covers that.
+A PASS means the counts are within this writer's range. It does not mean the draft sounds like them: text that reads nothing like the writer can pass. Steps 3 to 5 are what produce the voice, and the score only catches what reading missed.
 
-Texts under about 150 words cannot be measured reliably. For short pieces, write from the samples, run `score` if there are at least 40 words, and treat the result as a rough guide.
+Texts under about 150 words cannot be measured reliably. For short pieces, read and compare as above, run `score` if there are at least 40 words, and treat the result as a rough guide.
+
+## Rewriting the user's own draft
+
+When the user gives a draft, rough notes or dictated text of their own and asks for it in their style, their text supplies both the content and the first evidence of the voice. This is the most reliable way to use the skill.
+
+- Keep every point, in their order, and keep every sentence that already reads like the samples. Change only what does not.
+- Do not tidy, shorten, balance or upgrade their wording. Rough edges that match the samples stay.
+- Read the samples (step 3), then go through the draft with `compare`, paragraph by paragraph, and rewrite only the sentences with no counterpart in the samples.
+- Run `score <their draft> --check` first and `score <your version>` after. Your version should be at least as close as theirs. If it is further away, you changed too much.
+- Add nothing. Gaps stay gaps, marked `[[NEEDED: ...]]`.
 
 ## Work silently
 
 The user asked for a piece of writing, so the piece is the whole response.
 
-- Steps 1 to 7 happen out of sight. Do not narrate them, show intermediate drafts, show scores, or offer versions that did not pass. Never ask the user to choose between drafts.
+- Steps 1 to 7 happen out of sight. Do not announce them ("I'll check the samples first"), narrate them, show intermediate drafts, show scores, or offer versions that did not pass. Never ask the user to choose between drafts.
 - No preamble ("Here is your draft") and no closing commentary about the style, the process, or which facts or ideas you supplied under the user's permission.
 - Nothing follows the piece. The only exceptions, one line each: a list of `[[NEEDED]]` gaps; the measure still out of range when PASS was not reached after four rounds; or an answer when the user asked to see the score or asked what you added. Do not explain what you were or were not given, what you assumed, where the content came from, or how the piece could be improved. If something essential was missing, that was a question to ask before drafting, not a note to add after.
 - If the user asks how close it is, or asks to see the numbers, show them then.
@@ -124,7 +141,7 @@ This writes `my-style.zip` (a skill) and `my-style-plugin.zip` (a plugin), each 
 
 ## Checking a text
 
-When the user wants to know how closely something matches their writing, run `score <file>` and explain the result in plain language. `report <file> --out report.html` also draws a map showing where the text sits among their own writing; `--also "Label=other.txt"` adds other texts to the map for comparison.
+When the user wants to know how closely something matches their writing, run `score <file> --check` and explain the result in plain language. `report <file> --out report.html` also draws a map showing where the text sits among their own writing; `--also "Label=other.txt"` adds other texts to the map for comparison.
 
 ## What the numbers mean
 

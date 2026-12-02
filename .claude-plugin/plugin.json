@@ -1,6 +1,6 @@
 {
   "name": "idiolect",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Write in your own style, verified statistically against a corpus of your real writing.",
   "author": {
     "name": "Carter Johnson"
