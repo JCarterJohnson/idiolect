@@ -74,7 +74,7 @@ GROUPS = ["Vocabulary", "Sentence structure", "Punctuation", "Readability"]
 OPENER_CONJ = {"and", "but", "so", "or", "yet", "because", "also", "then"}
 S_CONTRACTIONS = {"it's", "that's", "there's", "what's", "he's", "she's", "let's",
                   "who's", "here's", "how's", "where's"}
-WORD_RE = re.compile(r"[a-z]+(?:'[a-z]+)?")
+WORD_RE = re.compile(r"[^\W\d_]+(?:'[^\W\d_]+)?")  # letters in any script, so "Māori" and "naïveté" stay whole
 ABBR_RE = re.compile(r"\b(Mr|Mrs|Ms|Dr|Prof|Sr|Jr|St|vs|etc|e\.g|i\.e|U\.S|No|Fig|Inc|Ltd|Co)\.")
 SENT_RE = re.compile(r"(?<=[.!?][\"')\]])\s+(?=[\"'(\[]?[A-Z0-9])|(?<=[.!?])\s+(?=[\"'(\[]?[A-Z0-9])")
 TEXT_EXT = {".txt", ".text", ".md", ".markdown", ".html", ".htm", ".pdf", ".docx"}
@@ -485,7 +485,9 @@ def phrases(corpus, limit=60):
                     docs.setdefault(g, set()).add((di, total // 1000))
     need = max(3, total // 15000)
     spread = max(2, total // 20000)  # must recur across the corpus, not inside one passage
-    keep = {g: c for g, c in counts.items() if c >= need and len(docs[g]) >= spread}
+    ndocs = 2 if len(corpus["docs"]) >= 3 else 1  # a phrase from a single document is topic, not habit
+    keep = {g: c for g, c in counts.items()
+            if c >= need and len(docs[g]) >= spread and len({d for d, _ in docs[g]}) >= ndocs}
     out = []
     for g, c in keep.items():
         n = len(g)
