@@ -1,102 +1,127 @@
 # Idiolect
 
-**Have an AI write in your style, and prove the match with statistics.**
+Idiolect is a skill for Claude, with a kit for ChatGPT, that writes text in a specific person's style and checks each draft statistically against a corpus of that person's writing.
 
-Idiolect is a skill for Claude (and a kit for ChatGPT) that writes in one person's voice: yours. You give it samples of your own writing. It measures them, drafts with those measurements in view, scores every draft against your real writing, and revises until the draft is statistically at home in your work. You see only the finished piece.
+The name is the linguistics term for an individual's distinct way of using language.
 
-An *idiolect* is the linguistics term for one person's unique way of using language.
+## How it works
+
+1. You supply samples of your own writing (PDF, Word, text, Markdown or HTML).
+2. A script computes a style profile from the samples: about 280 measurements, each with a typical value and a normal range.
+3. When asked to write, the model reads the profile and a few passages from the corpus, then drafts.
+4. The script scores the draft against the corpus and lists the measurements that deviate most.
+5. The model revises and rescores, up to four rounds, until the draft is within the writer's own range. Only the final text is shown.
+
+The model controls wording only. The skill instructs it not to add opinions, facts, examples or conclusions that the user did not supply, and to mark missing content as `[[NEEDED: ...]]` instead of inventing it.
 
 ## Quick start (Claude Code or Cowork)
-
-1. **Install.** Run these two commands in Claude:
-   ```
-   /plugin marketplace add JCarterJohnson/idiolect
-   /plugin install idiolect@idiolect
-   ```
-2. **Give it your writing.** Attach or point to a few things you wrote and say: *"Add these to my writing samples."* You can do this again whenever you have more.
-3. **Ask.** *"Write this in my style: ..."* You get the finished piece. The measuring and revising happen in the background.
-
-That is the whole setup. Using the Claude apps or ChatGPT instead? See [Install](#install).
-
-## What it does
-
-- **Learns from your writing.** Drop in PDFs, Word files, text or Markdown. Add more at any time; accuracy improves as the corpus grows.
-- **Measures about 280 things** in your writing: function-word frequencies (Burrows' Delta), type-token ratio, Guiraud, hapax ratio, Yule's K, sentence length and variance, short and long sentence share, punctuation rates, contractions, Flesch-Kincaid, Gunning Fog, word length, syllables, character patterns, and recurring phrases.
-- **Calibrates against you.** It compares pieces of your own writing with each other to learn how much *you* vary, and uses that as the pass mark. No arbitrary thresholds.
-- **Drafts, scores, revises.** Measurements guide the first draft. The score then names the specific habits that are off ("you use 'however' 4 times per 1,000 words; the writer uses it 0.4 times") and the draft is revised until it passes.
-- **Adds nothing of its own.** The AI supplies how things are said, never what is said. No opinions, facts, examples or conclusions you did not provide. Missing content is marked as a gap, not invented.
-- **Does not plagiarize you.** Reusing your phrases is style; any run of seven or more words lifted from your samples is blocked.
-- **Runs locally.** One Python file, standard library only. Your writing never leaves your machine unless you upload it somewhere yourself.
-
-## Install
-
-### Claude Code and Cowork (plugin)
 
 ```
 /plugin marketplace add JCarterJohnson/idiolect
 /plugin install idiolect@idiolect
 ```
 
-Then say: *"Add these to my writing samples"* with some files, and after that *"Write this in my style: ..."*.
+Then, in a conversation:
 
-Samples are stored in `~/.idiolect` on your computer and picked up automatically every time. Nothing to configure.
+1. Attach or point to your writing and say "Add these to my writing samples."
+2. Say "Write this in my style: ..."
 
-### Claude apps (skill upload)
+Samples are stored in `~/.idiolect` on your machine and are read automatically on each use. Add more at any time; the profile is rebuilt on every addition.
 
-The Claude apps run skills in a sandbox with no permanent disk, so your samples have to travel inside the skill. Build that once:
+## What is measured
+
+| Category | Measurements |
+|---|---|
+| Function words | Rate per 1,000 words of about 250 function words and contractions, combined into Burrows' Delta |
+| Vocabulary | Type-token ratio, root TTR (Guiraud), hapax legomena ratio, Yule's K, moving-average TTR, mean word length, share of long words |
+| Sentence structure | Mean sentence length, standard deviation, share of short (8 words or fewer) and long (25 or more) sentences, share opening with a conjunction |
+| Punctuation | Rates of commas, semicolons, colons, dashes, parentheses, question marks, exclamation marks, quotation marks, ellipses, contractions |
+| Readability | Syllables per word, Flesch-Kincaid grade, Gunning Fog index |
+| Character patterns | Character trigram frequency profile, compared by cosine distance |
+| Phrases | Recurring two to five word sequences, word-pair overlap with the corpus, content words absent from the corpus |
+
+## Scoring
+
+A draft receives three distances from the writer's average: Burrows' Delta over function words, the mean absolute z-score over the other scalar measurements, and the cosine distance of character trigram profiles.
+
+Thresholds are derived from the corpus, not fixed. The corpus is cut into pieces the same length as the draft, and each piece is measured against the remaining pieces (leave-one-out). This gives the distribution of distances that the writer's own text produces at that length. A draft is in range on a measure when its distance is at or below the 90th percentile of that distribution. The verdict is PASS when all three measures are in range and the draft contains no run of seven or more consecutive words copied from the corpus.
+
+Comparing at equal length matters because several vocabulary statistics (type-token ratio, Guiraud, hapax ratio, Yule's K) vary with text length.
+
+`report` also produces an HTML page with a principal component plot of the corpus pieces and the draft.
+
+Details: [`skills/idiolect/references/how-it-works.md`](skills/idiolect/references/how-it-works.md).
+
+## Corpus requirements
+
+- Use only text you wrote without AI drafting or heavy outside editing. The profile reproduces whatever it is given.
+- 5,000 words is the minimum. Measurements stabilize between 20,000 and 50,000 words.
+- Style varies by genre. Keep separate profiles for different kinds of writing with `--profile essays`, `--profile emails`, and so on.
+- Scanned PDFs need OCR first.
+
+## Other installation targets
+
+### Claude apps
+
+Skills in the Claude apps run in a sandbox without persistent storage, so the corpus has to be bundled into the skill:
 
 ```
 python skills/idiolect/scripts/idiolect.py add path/to/your/writing/
 python skills/idiolect/scripts/idiolect.py pack --name my-style --writer "Your Name"
 ```
 
-Upload the resulting `my-style.zip` as a skill in Claude's settings. From then on, just ask it to write in your style. To add more samples later, run `add` and `pack` again and replace the skill. The zip contains your writing, so keep it private.
+Upload the resulting `my-style.zip` as a skill in Claude's settings. To add samples later, run both commands again and replace the skill. The zip contains your writing.
 
-### ChatGPT (Custom GPT or Project)
+### ChatGPT
 
-1. Run the `add` command above. It creates `corpus.json` and `profile.json` in `~/.idiolect/profiles/default/`.
-2. Create a Custom GPT or Project with Code Interpreter turned on.
+1. Run the `add` command above. It writes `corpus.json` and `profile.json` to `~/.idiolect/profiles/default/`.
+2. Create a Custom GPT or Project with Code Interpreter enabled.
 3. Upload `skills/idiolect/scripts/idiolect.py`, `corpus.json` and `profile.json`.
-4. Paste the instructions from [`chatgpt/INSTRUCTIONS.md`](chatgpt/INSTRUCTIONS.md).
+4. Paste the text of [`chatgpt/INSTRUCTIONS.md`](chatgpt/INSTRUCTIONS.md) into the instructions field.
 
 Keep the GPT private, since it holds your writing.
 
-### Any MCP client (optional)
+### MCP
 
-`mcp-server/server.py` exposes the same engine as tools (`style_card`, `exemplars`, `score_draft`, `add_sample`, `corpus_status`). It needs `pip install mcp`.
+`mcp-server/server.py` exposes the engine as tools (`style_card`, `exemplars`, `score_draft`, `add_sample`, `corpus_status`). Requires `pip install mcp`.
 
-## What makes a good corpus
+## Command line
 
-- **Only your own unassisted writing.** If your samples were drafted or polished by AI, the profile learns that style and reproduces it.
-- **More is better.** 5,000 words is the floor. 20,000 to 50,000 gives reliable measurements.
-- **One kind of writing per profile.** Emails and essays differ. Use `--profile essays`, `--profile emails` and so on.
-
-## Using the engine directly
+The engine is one Python 3 file with no dependencies. PDF input uses `pypdf` if installed, otherwise the `pdftotext` command.
 
 ```
 idiolect.py add <files or folders>      add samples and rebuild the profile
 idiolect.py status                      list the samples
-idiolect.py profile                     print the style card
-idiolect.py exemplars --about "topic"   print real passages for voice
-idiolect.py score draft.txt             PASS or REVISE, with specific corrections
-idiolect.py report draft.txt            HTML report with a style map (PCA)
-idiolect.py pack --name my-style        bundle engine + your corpus as a personal skill
+idiolect.py profile                     print the style profile
+idiolect.py exemplars --about "topic"   print passages from the corpus
+idiolect.py score draft.txt             verdict, distances and deviations
+idiolect.py report draft.txt            HTML report with a PCA plot
+idiolect.py pack --name my-style        bundle the engine and corpus as a skill
 ```
 
-Add `--home <folder>` to keep a corpus somewhere specific, or `--json` on `score` and `profile` for machine-readable output.
+Options: `--home <folder>` sets the corpus location, `--profile <name>` selects a named profile, `--json` gives machine-readable output for `score` and `profile`, `--threshold` and `--max-copy` adjust the pass criteria.
 
-## How it works
+## Validation
 
-Read [`skills/idiolect/references/how-it-works.md`](skills/idiolect/references/how-it-works.md) for a plain-language explanation of every measurement, the calibration, and the limits.
+Tested with 90,000 words of Mark Twain's *Life on the Mississippi* as the corpus and passages withheld from it as test text.
 
-In a test with Mark Twain's *Life on the Mississippi* as the corpus, 500-word passages held out from the same book passed, passages from Jane Austen did not, and a generic modern draft was sent back with corrections such as "share of long words is 27%; the writer averages 9.6%".
+| Test text | Length | In range on all three measures |
+|---|---|---|
+| Withheld passages, same book | 300 words | 21 of 30 |
+| Withheld passages, same book | 800 words | 11 of 14 |
+| Jane Austen, *Pride and Prejudice* | 300 words | 5 of 30 |
+| Jane Austen, *Pride and Prejudice* | 800 words | 2 of 30 |
 
-## Limits, stated plainly
+These figures come from an earlier build that had fewer vocabulary and readability measurements; they have not been rerun on the current one. The repository does not include the test texts.
 
-- Statistics on short texts are noisy. Under 150 words the score is a rough guide; from about 500 words it is dependable.
-- A pass means the draft is as close to your average as your own writing is, on these measurements. It is evidence of stylistic fidelity, not proof of authorship.
-- Idiolect is not an AI-text detector and makes no claim about what any detector will report. It measures one thing: similarity to your writing.
-- Use it for your own voice. Do not use it to pass off writing as someone else's, and follow the rules of any school, employer or publication about AI assistance.
+## Limitations
+
+- Short texts carry little statistical signal. As the table shows, a different author passes about one time in six at 300 words. Results are more reliable from about 500 words.
+- With a 90th-percentile threshold on three measures, some of the writer's own text is rejected by construction.
+- With a small or single-topic corpus, the phrase and vocabulary lists are dominated by topic words.
+- A pass indicates statistical similarity on these measurements. It is not proof of authorship.
+- Idiolect is not an AI-text detector and does not predict the output of any detector.
+- It is intended for a person's own writing. Rules set by a school, employer or publication on AI assistance still apply.
 
 ## Development
 
@@ -104,4 +129,6 @@ In a test with Mark Twain's *Life on the Mississippi* as the corpus, 500-word pa
 python -m unittest discover tests
 ```
 
-MIT licensed.
+## License
+
+MIT
