@@ -47,7 +47,9 @@ When a draft is out of range, the score lists the individual measurements furthe
 
 ## Guard against self-plagiarism
 
-Reusing a favorite phrase is style. Reusing a sentence is copying. Any run of seven or more consecutive words that appears verbatim in the samples is reported, and the draft cannot pass until it is rewritten. Change the length with `--max-copy`.
+Reusing a favorite phrase is style. Reusing a sentence is copying. Any run of six or more consecutive words that appears verbatim in the samples is reported, and the draft cannot pass until it is rewritten. Change the length with `--max-copy`.
+
+A draft can also avoid long copied runs and still be a reworded version of one sample. So the score counts how many of the draft's three-word sequences occur in each single sample, and compares the highest share with what the writer's own pieces share with samples other than the one they came from. A draft well above that is reported as too close to one sample and cannot pass. Both checks use the whole corpus, even when `--only` narrows the comparison set.
 
 ## The map (principal component analysis)
 
@@ -59,6 +61,6 @@ Reusing a favorite phrase is style. Reusing a sentence is copying. Any run of se
 
 - **Short texts are noisy.** Under 150 words there is too little to count. Results are most trustworthy from about 500 words up.
 - **Small corpora are loose.** Under 20,000 words the natural range is wide, so more text passes.
-- **Genre matters.** A writer's emails and essays differ. Keep separate profiles for clearly different kinds of writing.
+- **Genre matters.** A writer's emails and essays differ. Name samples by kind and use `--only`, or keep separate profiles. A comparison set under 12,000 words is not used; the whole corpus is measured against.
 - **The profile copies its input.** Samples that were drafted or polished by AI or by an editor teach the profile that style.
 - **It measures similarity to one writer.** It is not an AI-text detector and does not predict what any detector will report.

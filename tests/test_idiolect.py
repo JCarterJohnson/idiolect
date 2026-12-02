@@ -55,6 +55,22 @@ class Tests(unittest.TestCase):
         self.assertTrue(r["copied_runs"])
         self.assertEqual(r["verdict"], "REVISE")
 
+    def test_reworded_sample_is_caught(self):
+        rnd = random.Random(5)
+        vocab = ["w%d" % i for i in range(400)]
+        docs = [{"name": "d%d" % i, "text": " ".join(rnd.choice(vocab) for _ in range(900)), "words": 900} for i in range(6)]
+        corpus = {"docs": docs}
+        words = docs[0]["text"].split()[:400]
+        reworded = ["moreover" if i % 5 == 4 else w for i, w in enumerate(words)]
+        fresh = [rnd.choice(vocab) for _ in range(400)]
+        self.assertTrue(I.lean(corpus, None, reworded)["flag"])
+        self.assertFalse(I.lean(corpus, None, fresh)["flag"])
+
+    def test_repeated_text_is_reported(self):
+        c = dict(self.corpus)
+        c["docs"] = self.corpus["docs"] + [dict(self.corpus["docs"][0], name="again.txt")]
+        self.assertTrue(I.repeats(c))
+
     def test_profile_builds(self):
         p = I.build_profile(self.corpus)
         self.assertIn("sent_len_mean", p["style"])

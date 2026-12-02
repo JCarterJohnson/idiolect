@@ -18,7 +18,7 @@ import sys
 import zipfile
 from collections import Counter
 
-VERSION = "0.2.0"
+VERSION = "0.3.0"
 
 FUNCTION_WORDS = """
 a about above after again against all almost also although always am among an and
@@ -360,6 +360,56 @@ def content(w):
     return len(w) >= 4 and w not in FW_SET and "'" not in w
 
 
+def grams3(words):
+    return [g for g in zip(words, words[1:], words[2:]) if any(content(w) for w in g)]
+
+
+def lean(corpus, baseline, draft_words):
+    """How much of the draft's three-word sequences come from one single sample, against the writer's norm."""
+    docs = [(d["name"], set(grams3(tokens(d["text"])))) for d in corpus["docs"]]
+    if len(docs) < 3:
+        return None
+    def top(g, skip=None):
+        if not g:
+            return 0.0, ""
+        return max((100.0 * sum(x in ds for x in g) / len(g), name) for name, ds in docs if ds is not skip)
+    # the writer's own norm: pieces of each sample, cut to the draft's length, against every other sample
+    own, size = [], max(60, len(draft_words))
+    for i, d in enumerate(corpus["docs"]):
+        w = tokens(d["text"])
+        cuts = [w[j:j + size] for j in range(0, len(w), size)]
+        cuts = [c for c in cuts if len(c) >= 0.6 * size] or [w]
+        own.extend(top(grams3(c), docs[i][1])[0] for c in cuts)
+    own.sort()
+    share, name = top(grams3(draft_words))
+    limit = 3.0 * pct(own, 75) + 3.0   # the upper quartile, so repeated passages in the corpus cannot raise it
+    return {"sample": name, "share": round(share, 1), "writer_typical": round(pct(own, 50), 1),
+            "limit": round(limit, 1), "flag": share > limit}
+
+
+def repeats(corpus, n=8, least=25):
+    """Pairs of samples that share repeated passages (the same text added twice, or a quoted source)."""
+    sets = [(d["name"], {tuple(w[i:i + n]) for i in range(len(w) - n + 1)})
+            for d in corpus["docs"] for w in [tokens(d["text"])]]
+    out = []
+    for i, (a, ga) in enumerate(sets):
+        for b, gb in sets[i + 1:]:
+            k = len(ga & gb)
+            if k >= least:
+                out.append((a, b, k + n - 1))
+    return sorted(out, key=lambda x: -x[2])
+
+
+def repeats_note(corpus):
+    r = repeats(corpus)
+    if not r:
+        return ""
+    L = ["", "REPEATED TEXT: these samples contain the same passages. Text counted twice distorts the profile; "
+             "remove it from one of each pair and rebuild."]
+    L += ["  about %d words: %s and %s" % (k, a, b) for a, b, k in r[:10]]
+    return "\n".join(L)
+
+
 def copied_runs(draft_words, corpus_words, n):
     grams = {tuple(corpus_words[i:i + n]) for i in range(len(corpus_words) - n + 1)}
     runs, i = [], 0
@@ -375,7 +425,7 @@ def copied_runs(draft_words, corpus_words, n):
     return runs
 
 
-def score(corpus, text, threshold=75.0, max_copy=7):
+def score(corpus, text, threshold=75.0, max_copy=6, full_corpus=None):
     sents = sentences(text)
     words = [w for _, ws in sents for w in ws]
     if len(words) < 40:
@@ -431,7 +481,9 @@ def score(corpus, text, threshold=75.0, max_copy=7):
     cw = [w for w in words if content(w)]
     unknown = [w for w in dict.fromkeys(cw) if w not in b.vocab]
     unf = 100.0 * sum(w not in b.vocab for w in cw) / max(1, len(cw))
-    runs = copied_runs(words, b.words, max_copy)
+    whole = full_corpus or corpus
+    runs = copied_runs(words, [w for d in whole["docs"] for w in tokens(d["text"])], max_copy)
+    leaning = lean(whole, Baseline(whole, len(words)) if full_corpus else b, words)
     notes = []
     if len(words) < 150:
         notes.append("Short draft: statistics on under 150 words are noisy, so treat results as rough.")
@@ -441,7 +493,8 @@ def score(corpus, text, threshold=75.0, max_copy=7):
     if len(b.words) < 20000:
         notes.append("Corpus has %d words. Results firm up noticeably past 20,000." % len(b.words))
     return {
-        "verdict": "PASS" if ok and not runs and not extremes else "REVISE",
+        "verdict": "PASS" if ok and not runs and not extremes and not (leaning and leaning["flag"]) else "REVISE",
+        "leaning_on_one_sample": leaning,
         "beyond_writer_extremes": extremes,
         "draft_words": len(words),
         "calibration": {"piece_words": b.target, "pieces": len(b.chunks), "corpus_words": len(b.words),
@@ -479,6 +532,11 @@ def render_score(r):
     if r["copied_runs"]:
         L += ["", "COPIED FROM THE SAMPLES (rewrite these, reuse of short phrases is fine, long runs are not):"]
         L += ['  "%s"' % x for x in r["copied_runs"]]
+    ln = r.get("leaning_on_one_sample")
+    if ln and ln["flag"]:
+        L += ["", "TOO CLOSE TO ONE SAMPLE: %.1f%% of the draft's three-word sequences also occur in %s (the writer's own "
+                  "pieces share about %.1f%% with any other sample; limit %.1f%%). This draft restates that sample. Write it "
+                  "again from the user's content, without that sample open." % (ln["share"], ln["sample"], ln["writer_typical"], ln["limit"])]
     if r["beyond_writer_extremes"]:
         L += ["", "BEYOND ANYTHING IN THE SAMPLES (the writer has no piece of this length that goes this far; fix these first):"]
         for x in r["beyond_writer_extremes"]:
@@ -680,6 +738,9 @@ def cmd_status(args, home):
     print("Home: %s\n%d documents, %d words" % (home, len(c["docs"]), sum(d["words"] for d in c["docs"])))
     for d in c["docs"]:
         print("  %7d  %s" % (d["words"], d["name"]))
+    note = repeats_note(c)
+    if note:
+        print(note)
 
 
 def cmd_profile(args, home):
@@ -720,8 +781,27 @@ def read_draft(path):
     return extract(path)
 
 
+MIN_ONLY_WORDS = 12000
+
+
+def select(home, only):
+    """Corpus to measure against. A selection that is too small gives loose ranges, so it is refused."""
+    whole = load_corpus(home)
+    if not only:
+        return whole, whole, None
+    sub = load_corpus(home, only)
+    n = sum(d["words"] for d in sub["docs"])
+    if n < MIN_ONLY_WORDS and len(sub["docs"]) < len(whole["docs"]):
+        return whole, whole, ("--only matched %d words, under the %d needed for reliable ranges, so the draft was "
+                              "measured against the whole corpus. Widen the selection or leave --only off." % (n, MIN_ONLY_WORDS))
+    return sub, whole, None
+
+
 def cmd_score(args, home):
-    r = score(load_corpus(home, args.only), read_draft(args.draft), args.threshold, args.max_copy)
+    corpus, whole, note = select(home, args.only)
+    r = score(corpus, read_draft(args.draft), args.threshold, args.max_copy, full_corpus=whole)
+    if note:
+        r["notes"].insert(0, note)
     print(json.dumps(r, indent=1) if args.json else render_score(r))
 
 
@@ -747,12 +827,12 @@ def pca2(rows):
 
 
 def cmd_report(args, home):
-    corpus = load_corpus(home, args.only)
+    corpus, whole, _ = select(home, args.only)
     extra = [("Draft", read_draft(args.draft))]
     for item in args.also or []:
         label, _, path = item.partition("=")
         extra.append((label, read_draft(path)))
-    r = score(corpus, extra[0][1], args.threshold, args.max_copy)
+    r = score(corpus, extra[0][1], args.threshold, args.max_copy, full_corpus=whole)
     b = Baseline(corpus, r["draft_words"])
     keys = [k for k in ALL_KEYS if b.sd[k] > 0 and (not k.startswith("fw:") or b.mean[k] >= 1.0)]
     proj = pca2([[f[k] for k in keys] for f in b.feats])
@@ -860,7 +940,7 @@ def main():
         s.add_argument("draft", help="file path, or - for stdin")
         s.add_argument("--only", metavar="NAMES", help=ONLY_HELP)
         s.add_argument("--threshold", type=float, default=75.0, help="percentile of the writer's own pieces that counts as in range")
-        s.add_argument("--max-copy", type=int, default=7, help="longest word run that may match the samples verbatim")
+        s.add_argument("--max-copy", type=int, default=6, help="longest word run that may match the samples verbatim")
         if name == "score":
             s.add_argument("--json", action="store_true")
         else:

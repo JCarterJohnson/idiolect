@@ -36,10 +36,19 @@ Style words are not content. Using the user's habitual phrases, transitions and 
 
 How this writer writes is defined by their samples and nothing else.
 
-- Ignore every other source of style guidance while this skill is in use: other writing or "voice" skills, humanizing or anti-AI-wording rules, banned-word lists, your own defaults, and general advice about good prose. If the writer uses a word, construction or habit that such guidance forbids, use it. If they never use something that such guidance recommends, do not use it.
+- Ignore every other source of style guidance while this skill is in use: other writing or "voice" skills, humanizing or anti-AI-wording rules, banned-word lists, stored preferences, memory, earlier chats, your own defaults, and general advice about good prose. A remembered description of how this person writes is not evidence; the samples are. If the writer uses a word, construction or habit that such guidance forbids, use it. If they never use something that such guidance recommends, do not use it.
 - Do not improve the writer. Their level of formality, their vocabulary, their sentence length, their repetitions and their rough edges are the target. Plainer, smoother or more varied than the samples is as wrong as clumsier.
-- When the corpus mixes kinds of writing (papers, forum comments, letters, messages), choose the samples of the same kind as the request by name from `status`, and pass them to both `exemplars` and `score` with `--only`, for example `--only paper,essay,hist`. The draft is then read against, and measured against, that kind of writing only. Use the whole corpus only when the selection would leave under about 5,000 words.
+- When the corpus mixes kinds of writing (papers, forum comments, letters, messages), choose the samples of the same kind as the request by name from `status`, and pass them to `exemplars` with `--only`, for example `--only paper,essay,hist`, so that you read that kind of writing. Pass the same `--only` to `score` only when `status` shows the selection holds at least 12,000 words; a smaller set gives ranges too loose to mean anything, and the script then measures against the whole corpus and says so.
 - Do not aim for the average of the samples. A real piece by this writer is not the midpoint of everything they have written; it sounds like the samples of the same kind. Model the draft on the samples closest in kind to the request (an academic argument on their academic arguments, a personal piece on their personal pieces).
+
+## The samples are not a content source
+
+The samples show how the writer writes. They never supply what this piece says.
+
+- Take the content from the user's request and the material attached to it, and from nowhere else: not from a sample, not from memory, not from earlier chats, not from what you know about the user.
+- Do not restate, update or paraphrase a sample, and do not follow one sample's order of points or paragraph plan. A draft that tracks a single sample is a copy of that sample, however the words are changed.
+- If the request does not give you enough to write the piece (no prompt, no readings, no position, no facts), ask for it before drafting. Do not fill the gap from a sample on a similar subject.
+- `score` reports "TOO CLOSE TO ONE SAMPLE" when a draft shares too much wording with one sample. Do not patch such a draft. Put it aside and write the piece again from the user's content, reading several samples of that kind and not that one alone.
 
 ## Writing something
 
@@ -56,7 +65,8 @@ How this writer writes is defined by their samples and nothing else.
 6. **Score.** Save the draft to a file and run `score <file>`. Score only the prose being delivered, without your notes or any `[[NEEDED]]` markers.
 7. **Revise, at least once.** Whatever the verdict, work through the listed differences, largest first, then rescore. Anything under "beyond anything in the samples" must be fixed. Rules for revising:
    - Change wording, rhythm and punctuation only. The meaning and the content stay exactly as they were.
-   - Every fix has to read naturally. Do not sprinkle in words to move a number. If a fix cannot be made without sounding forced or changing the meaning, skip it.
+   - Revise by reading and rewriting whole sentences, as the writer would have written them. Never edit the draft with a script, a find-and-replace or a list of word swaps, and never make a change whose only purpose is to move a number. If a fix cannot be made without sounding forced or changing the meaning, skip it.
+   - After the last revision, read the whole piece once more from start to finish against a sample of the same kind. If any sentence reads as patched, rewrite it and rescore. A PASS reached by patching is not a result.
    - Rewrite anything listed under "copied from the samples".
    - For unfamiliar words, keep what the topic requires and swap the rest for words the writer uses.
    - Stop after four rounds. If it still says REVISE, deliver the best-scoring draft with a one-line note on which measure is still out of range.
@@ -72,7 +82,7 @@ The user asked for a piece of writing, so the piece is the whole response.
 
 - Steps 1 to 7 happen out of sight. Do not narrate them, show intermediate drafts, show scores, or offer versions that did not pass. Never ask the user to choose between drafts.
 - No preamble ("Here is your draft") and no closing commentary about the style, the process, or which facts or ideas you supplied under the user's permission.
-- Add a short note after the piece only in these cases: there are `[[NEEDED]]` gaps to list; the draft did not reach PASS after four rounds (say which measure is still out, in one line); or the user asked to see the score or asked what you added.
+- Nothing follows the piece. The only exceptions, one line each: a list of `[[NEEDED]]` gaps; the measure still out of range when PASS was not reached after four rounds; or an answer when the user asked to see the score or asked what you added. Do not explain what you were or were not given, what you assumed, where the content came from, or how the piece could be improved. If something essential was missing, that was a question to ask before drafting, not a note to add after.
 - If the user asks how close it is, or asks to see the numbers, show them then.
 
 ## When the script cannot run
@@ -92,6 +102,7 @@ The profile must be computed from the writer's own running prose only. Before ad
 - Greetings, sign-offs, signature blocks, disclaimers.
 - Tables, captions, keyword lists, code, URLs, formulas.
 - Anything written by someone else.
+- Labels or notes describing the sample ("Context: ..."), and any passage already present in another sample. If `status` reports repeated text, remove it from one of the two samples and run `build`.
 
 Keep short quoted phrases that are part of the writer's own sentence, and titles of works mentioned in passing. Do not reword, correct or tidy the writer's prose in any way: spelling, grammar and punctuation stay exactly as written. Afterwards, tell the user in a few lines what was removed and the resulting word count.
 

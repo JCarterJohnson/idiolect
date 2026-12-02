@@ -15,6 +15,8 @@ The name is the linguistics term for an individual's distinct way of using langu
 
 The samples are the only style authority. The skill instructs the model to disregard other style guidance, including its own defaults, while it is in use.
 
+The samples supply style, not content. The skill instructs the model not to restate or paraphrase a sample, to ask when the request lacks content, and to revise by rewriting sentences, not by scripted substitutions.
+
 The model controls wording only. The skill instructs it not to add opinions, facts, examples or conclusions that the user did not supply, and to mark missing content as `[[NEEDED: ...]]` instead of inventing it.
 
 ## Install
@@ -62,7 +64,7 @@ The OpenAI steps follow OpenAI's published documentation and have not been teste
 
 A draft receives four measures of distance from the writer: Burrows' Delta over function words, the mean absolute z-score over the other scalar measurements, the cosine distance of character trigram profiles, and a weighted count of measurements that fall outside the writer's usual (10th to 90th percentile) range.
 
-Thresholds are derived from the corpus, not fixed. The corpus is cut into pieces the same length as the draft, and each piece is measured against the remaining pieces (leave-one-out). This gives the distribution of distances that the writer's own text produces at that length. A draft is in range on a measure when its distance is at or below the 75th percentile of that distribution. The verdict is PASS when all four measures are in range, no frequently used feature lies beyond the most extreme value found in any piece of the corpus, and the draft contains no run of seven or more consecutive words copied from the corpus.
+Thresholds are derived from the corpus, not fixed. The corpus is cut into pieces the same length as the draft, and each piece is measured against the remaining pieces (leave-one-out). This gives the distribution of distances that the writer's own text produces at that length. A draft is in range on a measure when its distance is at or below the 75th percentile of that distribution. The verdict is PASS when all four measures are in range, no frequently used feature lies beyond the most extreme value found in any piece of the corpus, the draft contains no run of six or more consecutive words copied from the corpus, and the draft does not share an unusual amount of wording with any single sample. The last check compares the share of the draft's three-word sequences found in one sample with the share the writer's own pieces have in common with samples other than their own.
 
 Comparing at equal length matters because several vocabulary statistics (type-token ratio, Guiraud, hapax ratio, Yule's K) vary with text length.
 
@@ -74,7 +76,7 @@ Details: [`skills/idiolect/references/how-it-works.md`](skills/idiolect/referenc
 
 - Use only text you wrote without AI drafting or heavy outside editing. The profile reproduces whatever it is given.
 - 5,000 words is the minimum. Measurements stabilize between 20,000 and 50,000 words.
-- Style varies by genre. Name sample files by kind (`essay-...`, `email-...`); the skill then reads and scores against the samples of the same kind as the request using `--only`. Fully separate profiles are also possible with `--profile essays`, `--profile emails`.
+- Style varies by genre. Name sample files by kind (`essay-...`, `email-...`); the skill then reads and scores against the samples of the same kind as the request using `--only`. A selection under 12,000 words is too small to give usable ranges, so `score` then measures against the whole corpus and says so. Fully separate profiles are also possible with `--profile essays`, `--profile emails`.
 - Scanned PDFs need OCR first.
 
 ## Preparing samples
@@ -92,6 +94,8 @@ The profile should be computed from your own running prose and nothing else. Tex
 | Other people's text | Co-authors' sections, comments or edits by reviewers, template wording |
 
 Keep short quoted phrases that are part of your own sentence, and titles of works you mention in passing.
+
+Add each text once. The same passage in two samples is counted twice and loosens the checks; `status` lists pairs of samples that share repeated passages. Remove labels and notes you added to describe a sample ("Context: ..."), since they are not part of the writing.
 
 For a direct quotation inside one of your sentences, remove the whole sentence. Deleting only the quoted words leaves a fragment that distorts the sentence-length measurements.
 

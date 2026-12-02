@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "idiolect",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Write in your own style, checked statistically against a corpus of your real writing.",
   "author": {
     "name": "Carter Johnson",
