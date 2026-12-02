@@ -59,6 +59,26 @@ Details: [`skills/idiolect/references/how-it-works.md`](skills/idiolect/referenc
 - Style varies by genre. Keep separate profiles for different kinds of writing with `--profile essays`, `--profile emails`, and so on.
 - Scanned PDFs need OCR first.
 
+## Preparing samples
+
+The profile should be computed from your own running prose and nothing else. Text that you did not compose, or that follows a fixed format, shifts the word, punctuation and sentence statistics. Remove the following before adding a sample. When samples are added through the skill, the model is instructed to do this cleanup and to report what it removed.
+
+| Remove | Examples |
+|---|---|
+| Identifying and layout blocks | Name, date, course or department lines, letterheads, running heads, page numbers |
+| Titles and headings | Document titles, section headings, subject lines |
+| Quoted material | Block quotes, direct quotations from other people or sources, quoted email threads and forwarded messages |
+| Citations and references | In-text citations in any style, footnote markers, footnotes and endnotes, bibliographies, reference lists |
+| Email and message boilerplate | Greetings, sign-offs, signature blocks, legal disclaimers, "Sent from my phone" lines |
+| Non-prose content | Tables, figure captions, lists of keywords, code, URLs, formulas |
+| Other people's text | Co-authors' sections, comments or edits by reviewers, template wording |
+
+Keep short quoted phrases that are part of your own sentence, and titles of works you mention in passing.
+
+For a direct quotation inside one of your sentences, remove the whole sentence. Deleting only the quoted words leaves a fragment that distorts the sentence-length measurements.
+
+Plain text files are the most reliable input. PDF export can lose spaces or paragraph breaks, so check the output of `idiolect.py status` for a plausible word count.
+
 ## Other installation targets
 
 ### Claude apps

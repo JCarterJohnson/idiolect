@@ -60,7 +60,19 @@ The user asked for a piece of writing, so the piece is the whole response.
 
 ## Adding samples
 
-Run `add <files or folders>`. PDFs, Word files, text, Markdown and HTML are supported. The profile rebuilds itself each time.
+Clean each sample first, then run `add <files or folders>` on the cleaned copies. PDFs, Word files, text, Markdown and HTML are supported. The profile rebuilds itself each time.
+
+The profile must be computed from the writer's own running prose only. Before adding a sample, save a plain-text copy with these removed:
+
+- Name, date, course or department lines, letterheads, running heads, page numbers.
+- Titles, section headings, subject lines.
+- Block quotes, direct quotations from other people or sources, quoted email threads, forwarded messages. When a quotation sits inside one of the writer's sentences, remove the whole sentence.
+- In-text citations in any style, footnote markers, footnotes, bibliographies, reference lists.
+- Greetings, sign-offs, signature blocks, disclaimers.
+- Tables, captions, keyword lists, code, URLs, formulas.
+- Anything written by someone else.
+
+Keep short quoted phrases that are part of the writer's own sentence, and titles of works mentioned in passing. Do not reword, correct or tidy the writer's prose in any way: spelling, grammar and punctuation stay exactly as written. Afterwards, tell the user in a few lines what was removed and the resulting word count.
 
 Tell the user, once, what makes a good corpus:
 
