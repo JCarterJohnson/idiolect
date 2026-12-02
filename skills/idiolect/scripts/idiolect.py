@@ -266,7 +266,9 @@ FLOOR = 1.0
 def sd_floor(key, mean, sd, chunk_words):
     if key.startswith("fw:"):
         return max(sd, FLOOR * 1000.0 / chunk_words)  # one occurrence
-    return max(sd, 0.05 * abs(mean), 1e-6)
+    if STYLE[key][1] == "per 1,000 words":
+        return max(sd, 1000.0 / chunk_words)  # one occurrence, so a mark the writer never uses cannot blow up the score
+    return max(sd, 0.05 * abs(mean), 0.5)
 
 
 DELTA_WORDS = len(FUNCTION_WORDS)  # Burrows' Delta runs over every glue word; fewer discriminated worse in testing
@@ -327,7 +329,25 @@ class Baseline:
             own["chargram"].append(1 - (dot - tt) / math.sqrt(tt * rest2) if tt and rest2 > 0 else 1.0)
             cw = [w for _, ws in self.chunks[i] for w in ws if content(w)]
             own["unfamiliar"].append(100.0 * sum(self.vocab[w] == 1 for w in cw) / max(1, len(cw)))
+        # usual range of every measurement, and how many measurements each piece has outside it
+        self.band, self.span = {}, {}
+        for k in ALL_KEYS:
+            col = sorted(f[k] for f in self.feats)
+            self.band[k] = (pct(col, 10), pct(col, 90))
+            self.span[k] = (col[0], col[-1])
+        own["outside"] = [self.outside(f) for f in self.feats]
         self.own = {k: sorted(v) for k, v in own.items()}
+
+    def outside(self, f):
+        """Count of common measurements outside the writer's usual range, weighted toward frequent ones."""
+        n = 0.0
+        for k in ALL_KEYS:
+            lo, hi = self.band[k]
+            if lo <= f[k] <= hi:
+                continue
+            gap = (lo - f[k]) if f[k] < lo else (f[k] - hi)
+            n += min(3.0, gap / sd_floor(k, self.mean[k], self.sd[k], self.target))
+        return n
 
     def chargram(self, sents):
         t = trigrams(sents)
@@ -355,7 +375,7 @@ def copied_runs(draft_words, corpus_words, n):
     return runs
 
 
-def score(corpus, text, threshold=90.0, max_copy=7):
+def score(corpus, text, threshold=75.0, max_copy=7):
     sents = sentences(text)
     words = [w for _, ws in sents for w in ws]
     if len(words) < 40:
@@ -363,10 +383,11 @@ def score(corpus, text, threshold=90.0, max_copy=7):
     b = Baseline(corpus, len(words))
     f = features(sents)
     dist = distances(f, b.mean, b.sd, b.target, b.delta_keys)
-    vals = {"delta": dist["delta"], "rhythm": dist["rhythm"], "chargram": b.chargram(sents)}
+    vals = {"delta": dist["delta"], "rhythm": dist["rhythm"], "chargram": b.chargram(sents), "outside": b.outside(f)}
     labels = {"delta": "Function words (Burrows' Delta)",
               "rhythm": "Structure, vocabulary, punctuation",
-              "chargram": "Character patterns"}
+              "chargram": "Character patterns",
+              "outside": "Habits outside the usual range"}
     breakdown = {g: {"value": round(dist[g], 3), "writer_median": round(pct(b.own[g], 50), 3),
                      "writer_limit": round(pct(b.own[g], threshold), 3),
                      "status": "in range" if rank(b.own[g], dist[g]) <= threshold else "high"} for g in GROUPS}
@@ -397,6 +418,16 @@ def score(corpus, text, threshold=90.0, max_copy=7):
                       "writer_range": [round(lo, 2), round(hi, 2)],
                       "z": round(z, 2), "direction": "less" if z > 0 else "more"})
     fixes.sort(key=lambda x: -abs(x["z"]))
+    extremes = []
+    for k in ALL_KEYS:
+        if k.startswith("fw:") and b.mean[k] < 3.0:
+            continue  # rare words are too noisy to gate on
+        lo, hi = b.span[k]
+        slack = 0.1 * (hi - lo)
+        if f[k] < lo - slack or f[k] > hi + slack:
+            name = 'the word "%s"' % k[3:] if k.startswith("fw:") else STYLE[k][0]
+            extremes.append({"feature": name, "draft": round(f[k], 2), "writer_min": round(lo, 2),
+                             "writer_max": round(hi, 2), "direction": "less" if f[k] > hi else "more"})
     cw = [w for w in words if content(w)]
     unknown = [w for w in dict.fromkeys(cw) if w not in b.vocab]
     unf = 100.0 * sum(w not in b.vocab for w in cw) / max(1, len(cw))
@@ -410,7 +441,8 @@ def score(corpus, text, threshold=90.0, max_copy=7):
     if len(b.words) < 20000:
         notes.append("Corpus has %d words. Results firm up noticeably past 20,000." % len(b.words))
     return {
-        "verdict": "PASS" if ok and not runs else "REVISE",
+        "verdict": "PASS" if ok and not runs and not extremes else "REVISE",
+        "beyond_writer_extremes": extremes,
         "draft_words": len(words),
         "calibration": {"piece_words": b.target, "pieces": len(b.chunks), "corpus_words": len(b.words),
                         "threshold_percentile": threshold},
@@ -418,7 +450,7 @@ def score(corpus, text, threshold=90.0, max_copy=7):
         "breakdown": breakdown,
         "phrase_overlap": {"rate": round(overlap, 1), "writer_typical": round(pct(b.own["phrases"], 50), 1),
                            "writer_low": round(pct(b.own["phrases"], 10), 1)},
-        "fixes": fixes[:15],
+        "fixes": fixes[:25],
         "unfamiliar_words": {"rate": round(unf, 1),
                              "writer_typical": round(pct(b.own["unfamiliar"], 50), 1),
                              "writer_limit": round(pct(b.own["unfamiliar"], 90), 1),
@@ -447,6 +479,11 @@ def render_score(r):
     if r["copied_runs"]:
         L += ["", "COPIED FROM THE SAMPLES (rewrite these, reuse of short phrases is fine, long runs are not):"]
         L += ['  "%s"' % x for x in r["copied_runs"]]
+    if r["beyond_writer_extremes"]:
+        L += ["", "BEYOND ANYTHING IN THE SAMPLES (the writer has no piece of this length that goes this far; fix these first):"]
+        for x in r["beyond_writer_extremes"]:
+            L.append("  use %s: %s is %s in the draft; across the writer's pieces it runs from %s to %s" % (
+                x["direction"].upper(), x["feature"], x["draft"], x["writer_min"], x["writer_max"]))
     if r["fixes"]:
         L += ["", "Biggest differences from the writer, largest first:"]
         for x in r["fixes"]:
@@ -652,6 +689,11 @@ def cmd_exemplars(args, home):
     for d in corpus["docs"]:
         for c in chunk(sentences(d["text"]), args.words):
             pieces.append((d["name"], c))
+    if args.all:
+        print("The writer's complete samples. Read all of it for voice. Do not copy sentences from it.\n")
+        for d in corpus["docs"]:
+            print("--- %s ---\n%s\n" % (d["name"], d["text"]))
+        return
     q = {w for w in tokens(args.about or "") if content(w)}
     step = max(1, len(pieces) // args.k)
     spaced = [pieces[(args.seed + i * step) % len(pieces)] for i in range(args.k)]
@@ -781,13 +823,14 @@ def main():
     s.add_argument("--json", action="store_true")
     s = sub.add_parser("exemplars", help="print real passages to prime the voice")
     s.add_argument("--about", help="topic words, to prefer passages on a similar subject")
-    s.add_argument("-k", type=int, default=3)
-    s.add_argument("--words", type=int, default=220)
+    s.add_argument("--all", action="store_true", help="print the whole corpus (sensible up to about 30,000 words)")
+    s.add_argument("-k", type=int, default=5)
+    s.add_argument("--words", type=int, default=260)
     s.add_argument("--seed", type=int, default=0)
     for name, hlp in (("score", "score a draft against the writer"), ("report", "write an HTML report with a style map")):
         s = sub.add_parser(name, help=hlp)
         s.add_argument("draft", help="file path, or - for stdin")
-        s.add_argument("--threshold", type=float, default=90.0, help="percentile of the writer's own pieces that counts as in range")
+        s.add_argument("--threshold", type=float, default=75.0, help="percentile of the writer's own pieces that counts as in range")
         s.add_argument("--max-copy", type=int, default=7, help="longest word run that may match the samples verbatim")
         if name == "score":
             s.add_argument("--json", action="store_true")

@@ -42,7 +42,7 @@ class Tests(unittest.TestCase):
 
     def test_own_text_passes(self):
         r = I.score(self.corpus, writer(99, 40, A), threshold=99, max_copy=50)
-        self.assertEqual(r["verdict"], "PASS", r["metrics"])
+        self.assertTrue(all(m["status"] == "in range" for m in r["metrics"].values()), r["metrics"])
 
     def test_other_writer_fails_with_fixes(self):
         r = I.score(self.corpus, writer(99, 12, B))

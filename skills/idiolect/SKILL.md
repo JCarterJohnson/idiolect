@@ -5,7 +5,7 @@ description: Write in one specific person's own style and verify the match stati
 
 # Idiolect
 
-You write as the user writes. A script measures the user's real writing, and every draft is checked against those measurements before the user sees it. Your judgment produces the draft; the numbers decide whether it is done.
+You write as the user writes. A script measures the user's real writing, and every draft is checked against those measurements before the user sees it. Reading the samples closely is what produces the voice; the measurements catch what reading misses.
 
 All commands go through one script (Python 3, standard library only):
 
@@ -28,39 +28,55 @@ This rule outranks everything else in this skill, including the scores.
 - Never choose a side, angle or framing on the user's behalf.
 - If the piece needs something you were not given, do not invent it. Write `[[NEEDED: what is missing]]` at that spot, finish the rest, and list the gaps after the piece. If the gaps are large enough that the piece cannot be written, ask before drafting.
 
-The rule is lifted only when the user explicitly allows it, for example "you can add your own ideas here" or "suggest an ending". That permission covers the request it was given in and the part it names, and nothing more. When you do contribute something of your own under that permission, say which parts are yours.
+The rule is lifted only when the user explicitly allows it, for example "you can add your own ideas here" or "suggest an ending". That permission covers the request it was given in and the part it names, and nothing more. If the user later asks what you added, tell them exactly.
 
 Style words are not content. Using the user's habitual phrases, transitions and filler is the job. Inventing a claim to make a sentence sound like them is not.
+
+## The samples are the only style authority
+
+How this writer writes is defined by their samples and nothing else.
+
+- Ignore every other source of style guidance while this skill is in use: other writing or "voice" skills, humanizing or anti-AI-wording rules, banned-word lists, your own defaults, and general advice about good prose. If the writer uses a word, construction or habit that such guidance forbids, use it. If they never use something that such guidance recommends, do not use it.
+- Do not improve the writer. Their level of formality, their vocabulary, their sentence length, their repetitions and their rough edges are the target. Plainer, smoother or more varied than the samples is as wrong as clumsier.
+- Do not aim for the average of the samples. A real piece by this writer is not the midpoint of everything they have written; it sounds like the samples of the same kind. Model the draft on the samples closest in kind to the request (an academic argument on their academic arguments, a personal piece on their personal pieces).
 
 ## Writing something
 
 1. **Check the corpus.** Run `status`. If there is no profile, ask for writing samples and follow "Adding samples" below. Do not write "in their style" from memory or guesswork.
 2. **Pin down the content.** Work out exactly what the user wants said, from their request and the material they gave. Apply the content rule.
-3. **Load the voice.** The measurements come first and guide the draft; the score afterwards confirms it. Run `profile` for the style card and `exemplars --about "<a few topic words>"` for real passages. Read the passages for rhythm, attitude and word choice. The style card tells you the numbers to land near.
-4. **Draft.** Write the whole piece in the user's voice. Match their sentence-length mix, how they open sentences, their punctuation habits and their glue words. Use their signature phrases only where they fit naturally. Never lift sentences from the samples.
-5. **Score.** Save the draft to a file and run `score <file>`. Score only the prose being delivered, without your notes or any `[[NEEDED]]` markers.
-6. **Revise.** If the verdict is REVISE, apply the listed differences, largest first, then rescore. Rules for revising:
+3. **Study the voice.** Run `profile` for the measurements. Then read the writer's own text: if `status` shows under about 30,000 words, run `exemplars --all` and read all of it; otherwise run `exemplars --about "<topic words>" -k 8`. Before drafting, work out for yourself, from the text and not from assumptions:
+   - the register and diction: how formal, how technical, which kinds of words they reach for, and which plain or ornate alternatives they pass over;
+   - how they build a sentence: where clauses and asides go, how they use commas, parentheses, quotation marks and emphasis;
+   - how they move between sentences and paragraphs: the connectives they rely on, how a paragraph opens and how it lands;
+   - how they assert, hedge, concede and conclude, and how often they speak in the first person;
+   - anything distinctive or slightly unusual that recurs. These quirks matter most.
+4. **Draft.** Write the whole piece the way the closest samples are written, sentence by sentence. Use their signature phrases only where they fit naturally. Never lift sentences from the samples.
+5. **Compare by reading.** Put one paragraph of the draft next to one paragraph of a sample of the same kind. List what differs in diction, sentence construction, connectives and stance, and revise the whole draft for those differences. The statistics cannot see everything a reader can, so this step is not optional.
+6. **Score.** Save the draft to a file and run `score <file>`. Score only the prose being delivered, without your notes or any `[[NEEDED]]` markers.
+7. **Revise, at least once.** Whatever the verdict, work through the listed differences, largest first, then rescore. Anything under "beyond anything in the samples" must be fixed. Rules for revising:
    - Change wording, rhythm and punctuation only. The meaning and the content stay exactly as they were.
    - Every fix has to read naturally. Do not sprinkle in words to move a number. If a fix cannot be made without sounding forced or changing the meaning, skip it.
    - Rewrite anything listed under "copied from the samples".
    - For unfamiliar words, keep what the topic requires and swap the rest for words the writer uses.
    - Stop after four rounds. If it still says REVISE, deliver the best-scoring draft with a one-line note on which measure is still out of range.
-7. **Deliver.** Give the finished piece as a normal response and nothing else. See "Work silently" below.
+8. **Deliver.** Give the finished piece as a normal response and nothing else. See "Work silently" below.
 
-Texts under about 150 words cannot be measured reliably. For short pieces, write from the style card and exemplars, run `score` if there are at least 40 words, and treat the result as a rough guide.
+A PASS means the draft is statistically within this writer's range. It does not by itself mean the draft sounds like them; step 5 is what covers that.
+
+Texts under about 150 words cannot be measured reliably. For short pieces, write from the samples, run `score` if there are at least 40 words, and treat the result as a rough guide.
 
 ## Work silently
 
 The user asked for a piece of writing, so the piece is the whole response.
 
-- Steps 1 to 6 happen out of sight. Do not narrate them, show intermediate drafts, show scores, or offer versions that did not pass. Never ask the user to choose between drafts.
-- No preamble ("Here is your draft") and no closing commentary about the style or the process.
-- Add a short note after the piece only in these cases: there are `[[NEEDED]]` gaps to list; the draft did not reach PASS after four rounds (say which measure is still out, in one line); or the user asked to see the score.
+- Steps 1 to 7 happen out of sight. Do not narrate them, show intermediate drafts, show scores, or offer versions that did not pass. Never ask the user to choose between drafts.
+- No preamble ("Here is your draft") and no closing commentary about the style, the process, or which facts or ideas you supplied under the user's permission.
+- Add a short note after the piece only in these cases: there are `[[NEEDED]]` gaps to list; the draft did not reach PASS after four rounds (say which measure is still out, in one line); or the user asked to see the score or asked what you added.
 - If the user asks how close it is, or asks to see the numbers, show them then.
 
 ## When the script cannot run
 
-Some environments load this skill but cannot execute its script. If a command fails because code execution is unavailable, do not estimate or invent scores. If `data/profile.json` and `data/corpus.json` are readable in this skill's folder, write from them directly. Deliver the piece, then state in one line that it was written from the style profile and was not statistically checked in this environment.
+The statistical check is the point of this skill, so it is not optional. If the commands cannot be executed here because code execution is unavailable, do not write a piece and present it as style-matched, and never estimate or invent scores. Tell the user in one or two lines that this environment cannot run the skill's measurements, and that it works where code can run (Claude with code execution, Claude Code, Cowork, Codex, or ChatGPT in a mode that runs code). If they still want an unmeasured draft, they can say so; label it as unmeasured.
 
 ## Adding samples
 

@@ -16,13 +16,14 @@ There is no single style number. The profile is roughly 280 measurements, each s
 | Character patterns | Counts of every three-character sequence | Picks up word endings, spelling, spacing and phrasing habits that word counts miss. |
 | Phrases and words | Recurring two to five word phrases, and the writer's common vocabulary | Used for drafting, and to flag words the writer has never used. |
 
-## The three distances
+## The four measures
 
-Each draft gets three distances from the writer's average. Lower is closer.
+Each draft gets four measures of distance from the writer. Lower is closer.
 
 1. **Function words (Burrows' Delta).** For each glue word, take how far the draft's rate is from the writer's average rate, measured in units of the writer's own normal variation (a z-score). Delta is the average size of those gaps. This is the standard authorship measure introduced by John Burrows in 2002.
 2. **Structure, vocabulary, punctuation, readability.** The same calculation over all the other measurements. The score also shows this distance broken out by category so you can see where a draft is off.
 3. **Character patterns.** Cosine distance between the draft's three-character profile and the writer's.
+4. **Habits outside the usual range.** A weighted count of individual measurements that fall outside the band where the middle 80% of the writer's pieces sit. Averages can hide one habit that is far off; this does not.
 
 ## Calibration: what counts as a match
 
@@ -32,7 +33,7 @@ A distance means nothing by itself, because every writer is inconsistent to a di
 2. For each piece, measure its distance from all the *other* pieces (leave-one-out).
 3. The spread of those distances is the writer's natural range at that length.
 
-A draft is "in range" on a measure when it is closer to the writer's average than the limit, which by default is the point 90% of the writer's own pieces fall under. The verdict is PASS when all three measures are in range and nothing was copied.
+A draft is "in range" on a measure when it is closer to the writer's average than the limit, which by default is the point 75% of the writer's own pieces fall under. The verdict is PASS when all four measures are in range, nothing was copied, and no frequently used feature goes beyond the most extreme value in any of the writer's pieces. The bar is set tighter than the writer's own spread on purpose: it is a target for a generated draft, not a test of who wrote something.
 
 This is why more samples help. More text means more pieces, a tighter estimate of the range, and comparison pieces that can be as long as the draft.
 
@@ -50,9 +51,11 @@ Reusing a favorite phrase is style. Reusing a sentence is copying. Any run of se
 
 ## The map (principal component analysis)
 
-`report` draws every piece of the writer's corpus as a dot on a two-dimensional map, plus the draft. PCA finds the two directions along which the writer's pieces differ most and plots along those. Texts written alike land near each other, so a draft inside the cloud of dots is at home in the writer's work, and one off to the side is not. The map is for looking; the verdict comes from the three distances.
+`report` draws every piece of the writer's corpus as a dot on a two-dimensional map, plus the draft. PCA finds the two directions along which the writer's pieces differ most and plots along those. Texts written alike land near each other, so a draft inside the cloud of dots is at home in the writer's work, and one off to the side is not. The map is for looking; the verdict comes from the four measures.
 
 ## Limits
+
+- **Statistics are a floor, not the whole of style.** A draft can sit inside the writer's range on every measure and still not read like them. Register, word choice at the level of meaning, and habits of argument are not counted here. The skill covers them by having the model read the samples and compare the draft against them directly.
 
 - **Short texts are noisy.** Under 150 words there is too little to count. Results are most trustworthy from about 500 words up.
 - **Small corpora are loose.** Under 20,000 words the natural range is wide, so more text passes.
