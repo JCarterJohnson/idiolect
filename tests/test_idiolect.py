@@ -57,7 +57,7 @@ class Tests(unittest.TestCase):
 
     def test_reworded_sample_is_caught(self):
         rnd = random.Random(5)
-        vocab = ["w%d" % i for i in range(400)]
+        vocab = ["".join(rnd.choice("bcdfglmnprst") + rnd.choice("aeiou") for _ in range(3)) for _ in range(400)]
         docs = [{"name": "d%d" % i, "text": " ".join(rnd.choice(vocab) for _ in range(900)), "words": 900} for i in range(6)]
         corpus = {"docs": docs}
         words = docs[0]["text"].split()[:400]
