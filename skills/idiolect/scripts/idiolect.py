@@ -18,7 +18,7 @@ import sys
 import zipfile
 from collections import Counter
 
-VERSION = "0.1.0"
+VERSION = "0.2.0"
 
 FUNCTION_WORDS = """
 a about above after again against all almost also although always am among an and
@@ -806,7 +806,24 @@ def cmd_pack(args, home):
     with open(md, "w", encoding="utf-8") as f:
         f.write(text)
     zpath = shutil.make_archive(out, "zip", os.path.dirname(out), name)
-    print("Personal skill folder: %s\nUploadable zip: %s\nThis bundle contains the writing samples. Keep it private." % (out, zpath))
+    # the same skill wrapped as a plugin (plugin.json at the root, skill under skills/)
+    pdir = out + "-plugin"
+    if os.path.exists(pdir):
+        shutil.rmtree(pdir)
+    shutil.copytree(out, os.path.join(pdir, "skills", name))
+    manifest = {"$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json", "name": name,
+                "version": VERSION,
+                "description": "Personal style profile%s: write in this person's own style, checked statistically "
+                               "against their writing." % (" for " + args.writer if args.writer else "")}
+    with open(os.path.join(pdir, "plugin.json"), "w", encoding="utf-8") as f:
+        json.dump(manifest, f, indent=2)
+    os.makedirs(os.path.join(pdir, ".claude-plugin"))
+    with open(os.path.join(pdir, ".claude-plugin", "plugin.json"), "w", encoding="utf-8") as f:
+        json.dump({k: manifest[k] for k in ("name", "version", "description")}, f, indent=2)
+    ppath = shutil.make_archive(pdir, "zip", pdir)
+    shutil.rmtree(pdir)
+    print("Skill zip (upload as a skill in Claude or ChatGPT): %s\nPlugin zip (upload as a plugin where plugin upload "
+          "is offered): %s\nBoth contain the writing samples. Keep them private." % (zpath, ppath))
 
 
 def main():

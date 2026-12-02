@@ -1,11 +1,19 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "idiolect",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Write in your own style, checked statistically against a corpus of your real writing.",
-  "author": { "name": "Carter Johnson", "url": "https://github.com/JCarterJohnson" },
+  "author": {
+    "name": "Carter Johnson",
+    "url": "https://github.com/JCarterJohnson"
+  },
   "homepage": "https://github.com/JCarterJohnson/idiolect",
   "repository": "https://github.com/JCarterJohnson/idiolect",
   "license": "MIT",
-  "keywords": ["writing", "style", "stylometry", "voice"]
+  "keywords": [
+    "writing",
+    "style",
+    "stylometry",
+    "voice"
+  ]
 }

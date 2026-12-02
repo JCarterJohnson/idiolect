@@ -100,7 +100,15 @@ Tell the user, once, what makes a good corpus:
 - More is better. 5,000 words is the floor. 20,000 to 50,000 gives reliable measurements.
 - Style changes with the kind of writing. If they write essays and emails differently, keep separate profiles with `--profile essays`, `--profile emails`, and pick the one that matches the request.
 
-If the skill folder is read-only where you are running, add `--home` pointing at a writable folder, and tell the user the samples will need to be added again in a new session unless they install a packed personal copy (`pack --name <name>`).
+## Keeping the samples (personal copy)
+
+On the user's own computer the samples persist in `~/.idiolect` and nothing more is needed. In a sandbox that is erased after the chat (the Claude apps, ChatGPT), or when this skill's folder is read-only, work in a writable folder with `--home <folder>` and, once the samples are added, build a personal copy without being asked twice:
+
+```
+python <this skill's folder>/scripts/idiolect.py --home <folder> pack --name my-style --writer "<their name>" --out <output folder>
+```
+
+This writes `my-style.zip` (a skill) and `my-style-plugin.zip` (a plugin), each containing the engine and the user's samples. Give the user both files and tell them, briefly: upload one of them in place of the generic Idiolect package, the skill zip where skills are uploaded, the plugin zip where plugins are uploaded; their profile is then built in for every chat; repeat this to add more samples; the files contain their writing, so keep them private. Do the same when the user says "build my personal style skill".
 
 ## Checking a text
 

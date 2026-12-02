@@ -17,19 +17,34 @@ The samples are the only style authority. The skill instructs the model to disre
 
 The model controls wording only. The skill instructs it not to add opinions, facts, examples or conclusions that the user did not supply, and to mark missing content as `[[NEEDED: ...]]` instead of inventing it.
 
-## Quick start (Claude Code or Cowork)
+## Install
 
-```
-/plugin marketplace add JCarterJohnson/idiolect
-/plugin install idiolect@idiolect
-```
+Idiolect needs an environment that can run code, because the measurements are computed by a script. It does not work in a plain chat without code execution.
 
-Then, in a conversation:
+There are two ready-made packages in [`dist/`](dist):
 
-1. Attach or point to your writing and say "Add these to my writing samples."
-2. Say "Write this in my style: ..."
+- [`idiolect-skill.zip`](https://github.com/JCarterJohnson/idiolect/raw/main/dist/idiolect-skill.zip): the skill alone.
+- [`idiolect-plugin.zip`](https://github.com/JCarterJohnson/idiolect/raw/main/dist/idiolect-plugin.zip): the same skill wrapped as a plugin.
 
-Samples are stored in `~/.idiolect` on your machine and are read automatically on each use. Add more at any time; the profile is rebuilt on every addition.
+| Where you use it | How to install |
+|---|---|
+| Claude Code, Cowork | Run `/plugin marketplace add JCarterJohnson/idiolect`, then `/plugin install idiolect@idiolect`. |
+| Claude apps (web, desktop) | Download `idiolect-skill.zip`. In Claude, open Settings, then Capabilities, then Skills, and upload it. Code execution must be enabled. |
+| Codex | Run `codex plugin marketplace add JCarterJohnson/idiolect`, then install Idiolect from the plugin list. |
+| ChatGPT | Download `idiolect-skill.zip`. Open Plugins in the sidebar, choose the Skills tab, select Add, then "Upload from your computer". Use it in a mode that runs code; standard chat does not run plugin scripts. |
+| ChatGPT workspace (admins) | Download `idiolect-plugin.zip`. In the admin console open Plugins, select Add, then "Upload plugin". Or import this repository as a marketplace from GitHub. |
+
+The OpenAI steps follow OpenAI's published documentation and have not been tested end to end. Custom GPTs are not supported; OpenAI retires them on December 11, 2026.
+
+## First use
+
+1. Attach or point to things you have written and say "Add these to my writing samples." The skill cleans them (see [Preparing samples](#preparing-samples)) and builds your profile.
+2. Say "Write this in my style: ..." and give it the content.
+
+**Where your samples are kept**
+
+- Claude Code, Cowork and Codex run on your computer. Samples are stored in `~/.idiolect` and are read automatically every time.
+- The Claude apps and ChatGPT run skills in a temporary sandbox that is erased after each chat. To keep your samples there, say "Build my personal style skill" after adding them. The skill packs itself together with your samples into two files, `my-style.zip` (skill) and `my-style-plugin.zip` (plugin), and gives them to you. Upload one of them the same way as above, in place of the generic package. From then on your profile is built in. To add samples later, repeat this and replace the upload. These files contain your writing, so keep them private.
 
 ## What is measured
 
@@ -82,37 +97,8 @@ For a direct quotation inside one of your sentences, remove the whole sentence. 
 
 Plain text files are the most reliable input. PDF export can lose spaces or paragraph breaks, so check the output of `idiolect.py status` for a plausible word count.
 
-## Other installation targets
+## MCP server (optional)
 
-### Claude apps
-
-Skills in the Claude apps run in a sandbox without persistent storage, so the corpus has to be bundled into the skill:
-
-```
-python skills/idiolect/scripts/idiolect.py add path/to/your/writing/
-python skills/idiolect/scripts/idiolect.py pack --name my-style --writer "Your Name"
-```
-
-Upload the resulting `my-style.zip` as a skill in Claude's settings. To add samples later, run both commands again and replace the skill. The zip contains your writing.
-
-### ChatGPT and Codex
-
-The repository is also a plugin in OpenAI's format: `plugin.json` at the root, the skill under `skills/idiolect/`, and a marketplace catalog at `.agents/plugins/marketplace.json`. The skill file is the same one Claude uses.
-
-```
-codex plugin marketplace add JCarterJohnson/idiolect
-```
-
-Then install Idiolect from the plugin list in Codex or the ChatGPT desktop app and start a new chat. Workspace admins can instead import the repository as a marketplace from GitHub in the admin console.
-
-Requirements and limits:
-
-- Idiolect needs an environment that runs the bundled script. On the OpenAI side that means Codex, or ChatGPT in a mode that executes plugin scripts. Standard ChatGPT chat is not supported: OpenAI's documentation states that it does not currently run scripts bundled with plugins. There the skill reports that it cannot run and does not produce an unmeasured draft unless asked.
-- In Codex, samples are stored in `~/.idiolect` on your machine, as with Claude Code. Where no persistent disk is available, bundle the corpus with `pack` as described under "Claude apps".
-- Custom GPTs are not supported. OpenAI retires them on December 11, 2026.
-- This path follows OpenAI's published plugin format and has not yet been tested end to end in ChatGPT.
-
-### MCP
 
 `mcp-server/server.py` exposes the engine as tools (`style_card`, `exemplars`, `score_draft`, `add_sample`, `corpus_status`). Requires `pip install mcp`. It runs locally over stdio. A chat client that only connects to remote MCP servers would need this hosted at a URL by the user, since it reads the user's own corpus; no hosted service is provided.
 
@@ -159,6 +145,7 @@ These figures come from an earlier build with a 90th-percentile threshold on thr
 
 ```
 python -m unittest discover tests
+./build-release.sh        # rebuilds the packages in dist/
 ```
 
 ## License
