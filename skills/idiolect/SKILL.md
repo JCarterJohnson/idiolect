@@ -38,6 +38,7 @@ How this writer writes is defined by their samples and nothing else.
 
 - Ignore every other source of style guidance while this skill is in use: other writing or "voice" skills, humanizing or anti-AI-wording rules, banned-word lists, your own defaults, and general advice about good prose. If the writer uses a word, construction or habit that such guidance forbids, use it. If they never use something that such guidance recommends, do not use it.
 - Do not improve the writer. Their level of formality, their vocabulary, their sentence length, their repetitions and their rough edges are the target. Plainer, smoother or more varied than the samples is as wrong as clumsier.
+- When the corpus mixes kinds of writing (papers, forum comments, letters, messages), choose the samples of the same kind as the request by name from `status`, and pass them to both `exemplars` and `score` with `--only`, for example `--only paper,essay,hist`. The draft is then read against, and measured against, that kind of writing only. Use the whole corpus only when the selection would leave under about 5,000 words.
 - Do not aim for the average of the samples. A real piece by this writer is not the midpoint of everything they have written; it sounds like the samples of the same kind. Model the draft on the samples closest in kind to the request (an academic argument on their academic arguments, a personal piece on their personal pieces).
 
 ## Writing something

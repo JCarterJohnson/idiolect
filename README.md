@@ -74,7 +74,7 @@ Details: [`skills/idiolect/references/how-it-works.md`](skills/idiolect/referenc
 
 - Use only text you wrote without AI drafting or heavy outside editing. The profile reproduces whatever it is given.
 - 5,000 words is the minimum. Measurements stabilize between 20,000 and 50,000 words.
-- Style varies by genre. Keep separate profiles for different kinds of writing with `--profile essays`, `--profile emails`, and so on.
+- Style varies by genre. Name sample files by kind (`essay-...`, `email-...`); the skill then reads and scores against the samples of the same kind as the request using `--only`. Fully separate profiles are also possible with `--profile essays`, `--profile emails`.
 - Scanned PDFs need OCR first.
 
 ## Preparing samples
@@ -116,7 +116,7 @@ idiolect.py report draft.txt            HTML report with a PCA plot
 idiolect.py pack --name my-style        bundle the engine and corpus as a skill
 ```
 
-Options: `--home <folder>` sets the corpus location, `--profile <name>` selects a named profile, `--json` gives machine-readable output for `score` and `profile`, `--threshold` and `--max-copy` adjust the pass criteria.
+Options: `--only <names>` restricts `score`, `report` and `exemplars` to the samples whose file names contain the given text (for a corpus that mixes kinds of writing), `--home <folder>` sets the corpus location, `--profile <name>` selects a named profile, `--json` gives machine-readable output for `score` and `profile`, `--threshold` and `--max-copy` adjust the pass criteria.
 
 ## Validation
 

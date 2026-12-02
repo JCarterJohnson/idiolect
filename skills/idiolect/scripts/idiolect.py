@@ -603,12 +603,18 @@ def resolve_home(args):
     return os.path.join(os.path.expanduser("~"), ".idiolect", "profiles", args.profile)
 
 
-def load_corpus(home):
+def load_corpus(home, only=None):
     p = os.path.join(home, "corpus.json")
     if not os.path.exists(p):
         die("no writing samples yet at %s. Add some with: idiolect.py add <files or folders>" % home)
     with open(p, encoding="utf-8") as f:
-        return json.load(f)
+        corpus = json.load(f)
+    if only:
+        pats = [x.strip().lower() for x in only.split(",") if x.strip()]
+        corpus["docs"] = [d for d in corpus["docs"] if any(x in d["name"].lower() for x in pats)]
+        if not corpus["docs"]:
+            die("--only matched no samples. Run `status` to see the sample names.")
+    return corpus
 
 
 def cmd_build(args, home):
@@ -684,7 +690,7 @@ def cmd_profile(args, home):
 
 
 def cmd_exemplars(args, home):
-    corpus = load_corpus(home)
+    corpus = load_corpus(home, args.only)
     pieces = []
     for d in corpus["docs"]:
         for c in chunk(sentences(d["text"]), args.words):
@@ -715,7 +721,7 @@ def read_draft(path):
 
 
 def cmd_score(args, home):
-    r = score(load_corpus(home), read_draft(args.draft), args.threshold, args.max_copy)
+    r = score(load_corpus(home, args.only), read_draft(args.draft), args.threshold, args.max_copy)
     print(json.dumps(r, indent=1) if args.json else render_score(r))
 
 
@@ -741,7 +747,7 @@ def pca2(rows):
 
 
 def cmd_report(args, home):
-    corpus = load_corpus(home)
+    corpus = load_corpus(home, args.only)
     extra = [("Draft", read_draft(args.draft))]
     for item in args.also or []:
         label, _, path = item.partition("=")
@@ -826,6 +832,10 @@ def cmd_pack(args, home):
           "is offered): %s\nBoth contain the writing samples. Keep them private." % (zpath, ppath))
 
 
+ONLY_HELP = ("comma-separated parts of sample names; use only the matching samples "
+             "(for a corpus that mixes kinds of writing, e.g. --only essay,paper)")
+
+
 def main():
     ap = argparse.ArgumentParser(prog="idiolect", description=__doc__.split("\n")[0])
     ap.add_argument("--home", help="folder holding corpus/, corpus.json and profile.json")
@@ -840,6 +850,7 @@ def main():
     s.add_argument("--json", action="store_true")
     s = sub.add_parser("exemplars", help="print real passages to prime the voice")
     s.add_argument("--about", help="topic words, to prefer passages on a similar subject")
+    s.add_argument("--only", metavar="NAMES", help=ONLY_HELP)
     s.add_argument("--all", action="store_true", help="print the whole corpus (sensible up to about 30,000 words)")
     s.add_argument("-k", type=int, default=5)
     s.add_argument("--words", type=int, default=260)
@@ -847,6 +858,7 @@ def main():
     for name, hlp in (("score", "score a draft against the writer"), ("report", "write an HTML report with a style map")):
         s = sub.add_parser(name, help=hlp)
         s.add_argument("draft", help="file path, or - for stdin")
+        s.add_argument("--only", metavar="NAMES", help=ONLY_HELP)
         s.add_argument("--threshold", type=float, default=75.0, help="percentile of the writer's own pieces that counts as in range")
         s.add_argument("--max-copy", type=int, default=7, help="longest word run that may match the samples verbatim")
         if name == "score":
