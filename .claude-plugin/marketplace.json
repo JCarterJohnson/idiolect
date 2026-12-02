@@ -1,0 +1,11 @@
+{
+  "name": "idiolect",
+  "owner": { "name": "Carter Johnson" },
+  "plugins": [
+    {
+      "name": "idiolect",
+      "source": "./",
+      "description": "Write in your own style, verified statistically against a corpus of your real writing."
+    }
+  ]
+}

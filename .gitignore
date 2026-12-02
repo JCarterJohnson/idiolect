@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+# Personal writing samples and profiles never belong in the public repo
+data/
+corpus/
+corpus.json
+profile.json
+my-style/
+*.zip
+idiolect-report.html

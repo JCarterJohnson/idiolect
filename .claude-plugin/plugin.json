@@ -1,0 +1,8 @@
+{
+  "name": "idiolect",
+  "version": "0.1.0",
+  "description": "Write in your own style, verified statistically against a corpus of your real writing.",
+  "author": { "name": "Carter Johnson" },
+  "license": "MIT",
+  "keywords": ["writing", "style", "stylometry", "voice"]
+}
