@@ -58,6 +58,10 @@ The user asked for a piece of writing, so the piece is the whole response.
 - Add a short note after the piece only in these cases: there are `[[NEEDED]]` gaps to list; the draft did not reach PASS after four rounds (say which measure is still out, in one line); or the user asked to see the score.
 - If the user asks how close it is, or asks to see the numbers, show them then.
 
+## When the script cannot run
+
+Some environments load this skill but cannot execute its script. If a command fails because code execution is unavailable, do not estimate or invent scores. If `data/profile.json` and `data/corpus.json` are readable in this skill's folder, write from them directly. Deliver the piece, then state in one line that it was written from the style profile and was not statistically checked in this environment.
+
 ## Adding samples
 
 Clean each sample first, then run `add <files or folders>` on the cleaned copies. PDFs, Word files, text, Markdown and HTML are supported. The profile rebuilds itself each time.

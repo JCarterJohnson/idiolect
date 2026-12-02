@@ -1,6 +1,6 @@
 # Idiolect
 
-Idiolect is a skill for Claude, with a kit for ChatGPT, that writes text in a specific person's style and checks each draft statistically against a corpus of that person's writing.
+Idiolect is a skill, packaged as a plugin for Claude and for ChatGPT and Codex, that writes text in a specific person's style and checks each draft statistically against a corpus of that person's writing.
 
 The name is the linguistics term for an individual's distinct way of using language.
 
@@ -92,14 +92,22 @@ python skills/idiolect/scripts/idiolect.py pack --name my-style --writer "Your N
 
 Upload the resulting `my-style.zip` as a skill in Claude's settings. To add samples later, run both commands again and replace the skill. The zip contains your writing.
 
-### ChatGPT
+### ChatGPT and Codex
 
-1. Run the `add` command above. It writes `corpus.json` and `profile.json` to `~/.idiolect/profiles/default/`.
-2. Create a Custom GPT or Project with Code Interpreter enabled.
-3. Upload `skills/idiolect/scripts/idiolect.py`, `corpus.json` and `profile.json`.
-4. Paste the text of [`chatgpt/INSTRUCTIONS.md`](chatgpt/INSTRUCTIONS.md) into the instructions field.
+The repository is also a plugin in OpenAI's format: `plugin.json` at the root, the skill under `skills/idiolect/`, and a marketplace catalog at `.agents/plugins/marketplace.json`. The skill file is the same one Claude uses.
 
-Keep the GPT private, since it holds your writing.
+```
+codex plugin marketplace add JCarterJohnson/idiolect
+```
+
+Then install Idiolect from the plugin list in Codex or the ChatGPT desktop app and start a new chat. Workspace admins can instead import the repository as a marketplace from GitHub in the admin console.
+
+Notes:
+
+- The statistical check needs an environment that can run the bundled script. Codex can. OpenAI's documentation states that standard Chat does not currently run scripts bundled with plugins; there the skill can still draft from the style profile, and it is instructed to say that the draft was not scored.
+- In Codex, samples are stored in `~/.idiolect` on your machine, as with Claude Code. Where no persistent disk is available, bundle the corpus with `pack` as described under "Claude apps".
+- Custom GPTs are not supported. OpenAI retires them on December 11, 2026.
+- This path follows OpenAI's published plugin format and has not yet been tested end to end in ChatGPT.
 
 ### MCP
 

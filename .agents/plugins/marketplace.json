@@ -1,0 +1,12 @@
+{
+  "name": "idiolect",
+  "interface": { "displayName": "Idiolect" },
+  "plugins": [
+    {
+      "name": "idiolect",
+      "source": { "source": "local", "path": "./" },
+      "policy": { "installation": "AVAILABLE", "authentication": "ON_INSTALL" },
+      "category": "Writing"
+    }
+  ]
+}
